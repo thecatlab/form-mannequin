@@ -1,0 +1,4 @@
+node_modules/
+.DS_Store
+/src/frames.json
+/src/preview.png

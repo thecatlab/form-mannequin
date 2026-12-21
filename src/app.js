@@ -1,0 +1,76 @@
+import {rig} from './rig'
+import {viewport} from './render'
+import {applySpacing,buildRamp,rgbToHsv,hexToRgb} from './shade'
+const $=id=>document.getElementById(id),man=rig(),draw=viewport(man.root)
+const defaults={width:1,length:1,depth:1,visible:true,bend:0},config={},state={angle:45,pose:1,pitch:21,zoom:1,elevation:90,azimuth:-45,gap:150}
+const dirs=['S','SE','E','NE','N','NW','W','SW']
+let pending=false
+function refresh(){
+ if(pending)return
+ pending=true;requestAnimationFrame(()=>{pending=false;render()})
+}
+function render(){
+ const f=state.gap/100,r=applySpacing(buildRamp(rgbToHsv(hexToRgb($('mid').value))),{highlight:f,soft:f,light:f,dark:f},5)
+ const colors=$('tint').checked?[r.dark,r.light,r.mid,r.soft,r.highlight]:['#282828','#585858','#909090','#C8C8C8','#FFFFFF']
+ $('ramp').innerHTML=colors.map(c=>'<span style="background:'+c+'"></span>').join('')
+ $('hex').innerHTML=colors.map(c=>'<span>'+c.slice(1)+'</span>').join('')
+ $('warn').textContent=new Set(colors).size<5?'Some shades coincide. Try a midtone farther from black or white.':''
+ man.pose(state.pose,config);man.root.rotation.y=state.angle*Math.PI/180
+ draw({...state,colors,ao:$('ao').checked,cast:$('cast').checked},$('model'),$('pixel'))
+ const data=$('pixel').getContext('2d').getImageData(0,0,64,64).data
+ let xs=[],ys=[]
+ for(let p=0;p<4096;p++)if(data[4*p+3]){xs.push(p%64);ys.push(p>>6)}
+ const extent=a=>a.length?1+Math.max(...a)-Math.min(...a):0
+ $('dims').textContent=extent(xs)+' × '+extent(ys)+' PX   /   '+Math.round(state.angle)+'° TURN'
+ for(let id of ['pose','directions'])Array.from($(id).children).forEach((b,i)=>b.classList.toggle('on',id==='pose'?i===state.pose:i*45===state.angle))
+ $('status').textContent=state.pose?'Walk study   /   0'+state.pose:'Neutral stance'
+ $('refLabel').textContent='SOURCE / SE 0'+(state.pose||1);reference($('ref'),state.pose||1)
+}
+function reference(c,i){
+ const ctx=c.getContext('2d');ctx.clearRect(0,0,64,64)
+ ctx.drawImage($('sheet'),(i-1)%4*46,Math.floor((i-1)/4)*69+5,46,64,9,0,46,64)
+}
+function slider(id,label,obj,key,min,max,step,unit){
+ let e=document.createElement('label');e.innerHTML=label+'<output></output><input type="range">'
+ let el=e.lastChild;Object.assign(el,{min,max,step,value:obj[key]})
+ const show=()=>e.firstElementChild.textContent=el.value+unit
+ show();el.oninput=()=>{obj[key]=+el.value;show();refresh()};$(id).append(e);return el
+}
+function button(id,text,fn){
+ let b=document.createElement('button');b.textContent=text;b.onclick=()=>{fn();refresh()};$(id).append(b);return b
+}
+dirs.forEach((d,i)=>button('directions',d,()=>state.angle=i*45))
+button('pose','Stand',()=>state.pose=0)
+$('sheet').decode().then(()=>{
+ for(let i=1;i<=8;i++){
+ let b=button('pose','0'+i,()=>state.pose=i),c=document.createElement('canvas');c.width=c.height=64;reference(c,i);b.prepend(c)
+ }
+ refresh()
+})
+slider('sun','Elevation',state,'elevation',0,90,1,'°')
+slider('sun','Azimuth',state,'azimuth',-180,180,1,'°')
+slider('gap','All gaps',state,'gap',50,200,5,'%')
+slider('camera','Scale',state,'zoom',.5,1.3,.01,'×')
+$('view').onchange=()=>{state.pitch=+$('view').value;refresh()}
+for(let id of ['cast','ao','tint','mid'])$(id).oninput=refresh
+for(let name in man.parts){
+ config[name]={...defaults};$('part').add(new Option(name,name))
+ let label=document.createElement('label');label.innerHTML='<input type="checkbox" checked>'+name
+ label.firstChild.onchange=e=>{config[name].visible=e.target.checked;refresh()};$('vis').append(label)
+}
+function select(){
+ $('sliders').innerHTML=''
+ let s=config[$('part').value]
+ for(let k of ['Width','Length','Depth'])slider('sliders',k,s,k.toLowerCase(),.6,1.5,.01,'×')
+ slider('sliders','Bend',s,'bend',-90,90,1,'°')
+}
+select();$('part').onchange=select
+$('restore').onclick=()=>{let s=config[$('part').value];Object.assign(s,defaults,{visible:s.visible});select();refresh()}
+$('all').onclick=()=>document.querySelectorAll('#vis input').forEach(el=>{if(!el.checked)el.click()})
+for(let b of $('tabs').children)b.onclick=()=>{for(let a of $('tabs').children){a.classList.toggle('on',a===b);$(a.textContent.toLowerCase()).hidden=a!==b}}
+$('reset').onclick=()=>location.reload()
+$('model').onpointerdown=e=>{
+ let start=e.clientX,angle=state.angle,c=e.target;c.setPointerCapture(e.pointerId)
+ c.onpointermove=ev=>{state.angle=((angle+ev.clientX-start)%360+360)%360;refresh()}
+ c.onlostpointercapture=()=>c.onpointermove=null
+}
