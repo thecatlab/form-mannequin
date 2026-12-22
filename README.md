@@ -1,6 +1,6 @@
 # Form • mannequin study 01
 
-Open [the published viewer](https://thecatlab.github.io/form-mannequin/) or open docs/index.html directly in a WebGL 2 browser. Everything is embedded, including the original reference. Drag to rotate. Select a static pose, change light elevation before adjusting azimuth, or use Shape to edit one joint. Parts hides individual meshes while retaining their children. Scale backs out if longer limbs leave the frame. Reset studio discards changes.
+Open [the published viewer](https://thecatlab.github.io/form-mannequin/) or open docs/index.html directly in a WebGL 2 browser. Everything is embedded, including the original reference. Drag to rotate. Select a static pose, change light elevation before adjusting azimuth, or use Shape to edit one joint. In Shape, select a body part and set Part midtone to give it its own five-shade ramp. Use global color returns it to the shared palette. Custom colors use Shade Studio and follow the All gaps slider. Parts hides individual meshes while retaining their children. Scale backs out if longer limbs leave the frame. Reset studio discards changes.
 
 ## Source
 

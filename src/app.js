@@ -1,22 +1,28 @@
 import {rig} from './rig'
 import {viewport} from './render'
 import {applySpacing,buildRamp,rgbToHsv,hexToRgb} from './shade'
-const $=id=>document.getElementById(id),man=rig(),draw=viewport(man.root)
-const defaults={width:1,length:1,depth:1,visible:true,bend:0},config={},state={angle:45,pose:1,pitch:21,zoom:1,elevation:90,azimuth:-45,gap:150}
+const $=id=>document.getElementById(id),man=rig(),draw=viewport(man.root,man.parts)
+const defaults={width:1,length:1,depth:1,visible:true,bend:0,color:null},config={},state={angle:45,pose:1,pitch:21,zoom:1,elevation:90,azimuth:-45,gap:150}
 const dirs=['S','SE','E','NE','N','NW','W','SW']
 let pending=false
 function refresh(){
  if(pending)return
  pending=true;requestAnimationFrame(()=>{pending=false;render()})
 }
+function shadeColors(midtone){
+ const gap=state.gap/100
+ const ramp=applySpacing(buildRamp(rgbToHsv(hexToRgb(midtone))),{highlight:gap,soft:gap,light:gap,dark:gap},5)
+ return [ramp.dark,ramp.light,ramp.mid,ramp.soft,ramp.highlight]
+}
 function render(){
- const f=state.gap/100,r=applySpacing(buildRamp(rgbToHsv(hexToRgb($('mid').value))),{highlight:f,soft:f,light:f,dark:f},5)
- const colors=$('tint').checked?[r.dark,r.light,r.mid,r.soft,r.highlight]:['#282828','#585858','#909090','#C8C8C8','#FFFFFF']
+ const colors=$('tint').checked?shadeColors($('mid').value):['#282828','#585858','#909090','#C8C8C8','#FFFFFF']
+ const partColors=Object.values(config).flatMap(part=>part.color?shadeColors(part.color):colors)
+ updatePartColor()
  $('ramp').innerHTML=colors.map(c=>'<span style="background:'+c+'"></span>').join('')
  $('hex').innerHTML=colors.map(c=>'<span>'+c.slice(1)+'</span>').join('')
  $('warn').textContent=new Set(colors).size<5?'Some shades coincide. Try a midtone farther from black or white.':''
  man.pose(state.pose,config);man.root.rotation.y=state.angle*Math.PI/180
- draw({...state,colors,ao:$('ao').checked,cast:$('cast').checked},$('model'),$('pixel'))
+ draw({...state,colors:partColors,ao:$('ao').checked,cast:$('cast').checked},$('model'),$('pixel'))
  const data=$('pixel').getContext('2d').getImageData(0,0,64,64).data
  let xs=[],ys=[]
  for(let p=0;p<4096;p++)if(data[4*p+3]){xs.push(p%64);ys.push(p>>6)}
@@ -58,7 +64,21 @@ for(let name in man.parts){
  let label=document.createElement('label');label.innerHTML='<input type="checkbox" checked>'+name
  label.firstChild.onchange=e=>{config[name].visible=e.target.checked;refresh()};$('vis').append(label)
 }
+function updatePartColor(){
+ const color=config[$('part').value].color
+ $('part-color').value=color||($('tint').checked?$('mid').value:'#909090')
+ $('inherit-color').disabled=color===null
+}
+$('part-color').oninput=()=>{
+ config[$('part').value].color=$('part-color').value
+ refresh()
+}
+$('inherit-color').onclick=()=>{
+ config[$('part').value].color=null
+ refresh()
+}
 function select(){
+ updatePartColor()
  $('sliders').innerHTML=''
  let s=config[$('part').value]
  for(let k of ['Width','Length','Depth'])slider('sliders',k,s,k.toLowerCase(),.6,1.5,.01,'×')

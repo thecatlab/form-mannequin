@@ -1,8 +1,16 @@
 import * as T from 'three'
-export function viewport(root){
+export function viewport(root,parts){
  const renderer=new T.WebGLRenderer({alpha:true,preserveDrawingBuffer:true})
  const scene=new T.Scene(),quad=new T.Scene(),cam=new T.OrthographicCamera(-32,32,32,-32,1,161),sun=cam.clone()
  scene.add(root)
+ // Store the part index in the normal buffer's unused alpha channel.
+ Object.values(parts).forEach((part,index)=>{
+   const normals=new T.MeshNormalMaterial({opacity:index/255})
+   normals.onBeforeCompile=shader=>{
+     shader.fragmentShader=shader.fragmentShader.replace('gl_FragColor.a = 1.0;', 'gl_FragColor.a = opacity;')
+   }
+   part.traverse(object=>{if(object.isMesh)object.material=normals})
+ })
  const buffer=size=>new T.WebGLRenderTarget(size,size,{depthTexture:new T.DepthTexture(size,size),minFilter:T.NearestFilter,magFilter:T.NearestFilter})
  const view=buffer(768),light=buffer(1024)
  sun.left=sun.bottom=-42;sun.top=sun.right=42
@@ -15,12 +23,14 @@ export function viewport(root){
  varying vec2 v;
  uniform sampler2D norm,dep,shadow;
  uniform mat4 project;
- uniform vec3 dir,palette[5];
+ uniform vec3 dir,palette[${Object.keys(parts).length*5}];
  uniform float zoom,ao,shadowOn;
  void main(){
   float depth=texture2D(dep,v).x;
   if(depth>=1.) discard;
-  vec3 n=normalize(texture2D(norm,v).xyz*2.-1.);
+  vec4 sampleNormal=texture2D(norm,v);
+  vec3 n=normalize(sampleNormal.xyz*2.-1.);
+  int part=int(round(sampleNormal.a*255.));
   vec3 position=vec3((v-.5)*64./zoom,-1.-depth*160.);
   vec3 p=(project*vec4(position+n*.15,1.)).xyz*.5+.5;
   float blocked=0.;
@@ -39,7 +49,7 @@ export function viewport(root){
   float bounce=.30+.21*d+.035*n.z;
   float value=mix(.43+.57*max(d,0.)+.43*min(d,0.),bounce,shadowOn*blocked)-ao*occ*.044;
   int band=value<.12?0:value<.335?1:value<.61?2:value<.87?3:4;
-  gl_FragColor=vec4(palette[band],1.);
+  gl_FragColor=vec4(palette[part*5+band],1.);
  }`})
  quad.add(new T.Mesh(new T.PlaneGeometry(2,2),material))
  function draw({pitch,azimuth,elevation,colors,ao,cast,zoom},target,pixel){
