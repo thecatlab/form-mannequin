@@ -3,6 +3,14 @@ import {viewport} from './render'
 import {applySpacing,buildRamp,rgbToHsv,hexToRgb} from './shade'
 const $=id=>document.getElementById(id),man=rig(),draw=viewport(man.root,man.parts)
 const defaults={width:1,length:1,depth:1,visible:true,bend:0,color:null},config={},state={angle:45,pose:1,pitch:21,zoom:1,elevation:90,azimuth:-45,gap:150}
+// Keep the assignment stable across reloads, directions, and poses.
+const defaultPartColors={
+ Pelvis:'#a86139',Torso:'#467db7',Neck:'#c09842',Head:'#c37373',
+ 'R upper arm':'#487e4a','R forearm':'#7c9b45','R hand':'#c7a63d',
+ 'R thigh':'#6e5eaa','R shin':'#8a80bb','R foot':'#995887',
+ 'L upper arm':'#327d79','L forearm':'#4da2ab','L hand':'#478db0',
+ 'L thigh':'#af5646','L shin':'#ca8262','L foot':'#a46446',
+}
 const dirs=['S','SE','E','NE','N','NW','W','SW']
 let pending=false
 function refresh(){
@@ -60,10 +68,16 @@ slider('camera','Scale',state,'zoom',.5,1.3,.01,'×')
 $('view').onchange=()=>{state.pitch=+$('view').value;refresh()}
 for(let id of ['cast','ao','tint','mid'])$(id).oninput=refresh
 for(let name in man.parts){
- config[name]={...defaults};$('part').add(new Option(name,name))
+ config[name]={...defaults,color:defaultPartColors[name]};$('part').add(new Option(name,name))
  let label=document.createElement('label');label.innerHTML='<input type="checkbox" checked>'+name
  label.firstChild.onchange=e=>{config[name].visible=e.target.checked;refresh()};$('vis').append(label)
 }
+function applyPartPalette(colors){
+ for(const name in config)config[name].color=colors?.[name]??null
+ refresh()
+}
+$('default-palette').onclick=()=>applyPartPalette(defaultPartColors)
+$('global-palette').onclick=()=>applyPartPalette(null)
 function updatePartColor(){
  const color=config[$('part').value].color
  $('part-color').value=color||($('tint').checked?$('mid').value:'#909090')
@@ -85,7 +99,7 @@ function select(){
  slider('sliders','Bend',s,'bend',-90,90,1,'°')
 }
 select();$('part').onchange=select
-$('restore').onclick=()=>{let s=config[$('part').value];Object.assign(s,defaults,{visible:s.visible});select();refresh()}
+$('restore').onclick=()=>{const name=$('part').value,s=config[name];Object.assign(s,defaults,{visible:s.visible,color:defaultPartColors[name]});select();refresh()}
 $('all').onclick=()=>document.querySelectorAll('#vis input').forEach(el=>{if(!el.checked)el.click()})
 for(let b of $('tabs').children)b.onclick=()=>{for(let a of $('tabs').children){a.classList.toggle('on',a===b);$(a.textContent.toLowerCase()).hidden=a!==b}}
 $('reset').onclick=()=>location.reload()
