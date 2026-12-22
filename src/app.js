@@ -11,6 +11,8 @@ const defaultPartColors={
  'L upper arm':'#327d79','L forearm':'#4da2ab','L hand':'#478db0',
  'L thigh':'#af5646','L shin':'#ca8262','L foot':'#a46446',
 }
+const defaultBody={height:1,weight:1,muscle:50}
+const body={...defaultBody}
 const dirs=['S','SE','E','NE','N','NW','W','SW']
 let pending=false
 function refresh(){
@@ -29,7 +31,7 @@ function render(){
  $('ramp').innerHTML=colors.map(c=>'<span style="background:'+c+'"></span>').join('')
  $('hex').innerHTML=colors.map(c=>'<span>'+c.slice(1)+'</span>').join('')
  $('warn').textContent=new Set(colors).size<5?'Some shades coincide. Try a midtone farther from black or white.':''
- man.pose(state.pose,config);man.root.rotation.y=state.angle*Math.PI/180
+ man.pose(state.pose,config,body);man.root.rotation.y=state.angle*Math.PI/180
  draw({...state,colors:partColors,ao:$('ao').checked,cast:$('cast').checked},$('model'),$('pixel'))
  const data=$('pixel').getContext('2d').getImageData(0,0,64,64).data
  let xs=[],ys=[]
@@ -47,6 +49,7 @@ function reference(c,i){
 function slider(id,label,obj,key,min,max,step,unit){
  let e=document.createElement('label');e.innerHTML=label+'<output></output><input type="range">'
  let el=e.lastChild;Object.assign(el,{min,max,step,value:obj[key]})
+ el.setAttribute('aria-label',label)
  const show=()=>e.firstElementChild.textContent=el.value+unit
  show();el.oninput=()=>{obj[key]=+el.value;show();refresh()};$(id).append(e);return el
 }
@@ -113,6 +116,18 @@ $('part-color').oninput=()=>{
 }
 $('inherit-color').onclick=()=>{
  config[$('part').value].color=null
+ refresh()
+}
+function bodyControls(){
+ $('body-sliders').replaceChildren()
+ slider('body-sliders','Height',body,'height',.8,1.2,.01,'×')
+ slider('body-sliders','Weight',body,'weight',.75,1.3,.01,'×')
+ slider('body-sliders','Muscle intensity',body,'muscle',0,100,1,'%')
+}
+bodyControls()
+$('reset-body').onclick=()=>{
+ Object.assign(body,defaultBody)
+ bodyControls()
  refresh()
 }
 function select(){
