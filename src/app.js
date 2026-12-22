@@ -54,11 +54,35 @@ function button(id,text,fn){
  let b=document.createElement('button');b.textContent=text;b.onclick=()=>{fn();refresh()};$(id).append(b);return b
 }
 dirs.forEach((d,i)=>button('directions',d,()=>state.angle=i*45))
-button('pose','Stand',()=>state.pose=0)
+let walkTimer=null
+function pauseWalk(){
+ clearInterval(walkTimer)
+ walkTimer=null
+ $('playback').textContent='Play walk'
+}
+function selectPose(pose){
+ pauseWalk()
+ state.pose=pose
+}
+$('playback').onclick=()=>{
+ if(walkTimer!==null){
+  pauseWalk()
+  return
+ }
+ if(state.pose===0)state.pose=1
+ $('playback').textContent='Pause walk'
+ refresh()
+ walkTimer=setInterval(()=>{
+  state.pose=state.pose%8+1
+  refresh()
+ },125)
+}
+button('pose','Stand',()=>selectPose(0))
 $('sheet').decode().then(()=>{
  for(let i=1;i<=8;i++){
- let b=button('pose','0'+i,()=>state.pose=i),c=document.createElement('canvas');c.width=c.height=64;reference(c,i);b.prepend(c)
+ let b=button('pose','0'+i,()=>selectPose(i)),c=document.createElement('canvas');c.width=c.height=64;reference(c,i);b.prepend(c)
  }
+ $('playback').disabled=false
  refresh()
 })
 slider('sun','Elevation',state,'elevation',0,90,1,'°')
