@@ -7,6 +7,11 @@ import * as T from 'three'
 import {FIGURES} from './figures'
 import {ease} from './sculpt'
 const {hypot,min,max,abs,sin,cos,PI}=Math,rad=PI/180,CENTER=[0,8,-.3]
+// For a pixel of the sprite and its depth: how many degrees it is from the top of the head, seen from the middle of the head.
+export function crownView(head,camera,zoom){
+ const to=new T.Matrix4().multiplyMatrices(camera.matrixWorldInverse,head.matrixWorld).invert(),p=new T.Vector3
+ return (x,y,depth)=>{p.set((x-31.5)/zoom,(31.5-y)/zoom,-depth/zoom).applyMatrix4(to);const a=p.x-CENTER[0],b=p.y-CENTER[1],c=p.z-CENTER[2];return Math.atan2(hypot(a,c),b)/rad}
+}
 const join=(a,b,k)=>{const h=max(k-abs(a-b),0)/k;return min(a,b)-h*h*k*.25}
 // ---- The bare head without its ears, and points on it.
 const heads={}
@@ -57,7 +62,7 @@ function ribbon(line,wide,thick,row,{out,big=out,form=.4,hug=null,slim=()=>0,gro
  // Both borders of a lock belong to the dark layer: a thin line that sets it apart from its neighbors.
  const R=ACROSS+1,rim=[];for(let i=0;i<n;i++)for(let j=0;j<R;j++){const a=i*R+j,b=i*R+(j+1)%R;(row!==DEEP&&(j===0||j===ACROSS-2)?rim:faces).push(a,b,a+R,b,b+R,a+R)}
  const flip=facing({points,normals,faces:[...faces],row}).faces[1]!==faces[1],turned=list=>{if(flip)for(let f=0;f<list.length;f+=3)[list[f+1],list[f+2]]=[list[f+2],list[f+1]];return list}
- const strand={points:line},hold=points.map((_,i)=>[strand,i/R|0]);return [{points,normals,faces:turned(faces),row,hold},{points,normals,faces:turned(rim),row:DEEP,hold}]
+ const strand={points:line},hold=points.map((_,i)=>[strand,i/R|0]),lock={};return [{points,normals,faces:turned(faces),row,hold,lock,rings:n+1},{points,normals,faces:turned(rim),row:DEEP,hold,lock}]
 }
 // An egg. axis: its long way, r: [along, side, deep], up: which way deep looks.
 function egg(at,axis,r,up,row,big=null,form=.35){
@@ -182,7 +187,7 @@ export function tools(kind,volume={}){
 //  rate   how quickly it follows a move. Heavy hair is slower.
 //  arms   false: raised arms do not push it aside. Tails beside the head would be thrown up by them.
 export function hairMesh(pieces,{flex=0,rate=13,arms=true}={}){
- const list=pieces.flat(3),points=[],normals=[],faces=[],g=new T.BufferGeometry(),strands=[],known=new Map,hold=[],u=[]
+ const list=pieces.flat(3),points=[],normals=[],faces=[],g=new T.BufferGeometry(),strands=[],known=new Map,hold=[],u=[],lockOf=[],ids=new Map,locks=[]
  // A lock is fixed to the head as far as it lies on it, down to its widest ring. A tail is only fixed where it is tied.
  const number=s=>{
   if(!known.has(s)){
@@ -191,10 +196,12 @@ export function hairMesh(pieces,{flex=0,rate=13,arms=true}={}){
   }
   return known.get(s)
  }
+ // The rims of tails and buns belong to them, not to the locks.
+ for(const p of list)if(p.lock&&p.row>DEEP)p.lock.shape=true
  for(let row=0;row<HAIR_ROWS;row++){
   const from=faces.length
-  for(const p of list)if(p.row===row){const base=points.length/3;p.points.forEach((v,i)=>{points.push(...v);const [s,k]=p.hold?.[i]??[];hold.push(s?number(s):-1);u.push(k??0)});for(const v of p.normals)normals.push(...v);for(const f of p.faces)faces.push(base+f)}
+  for(const p of list)if(p.row===row){const base=points.length/3,id=row>DEEP||p.lock&&p.lock.shape?-2:p.lock?ids.get(p.lock)??ids.set(p.lock,ids.size).get(p.lock):-1;if(id>=0&&p.rings)locks.push({id,base,rings:p.rings});p.points.forEach((v,i)=>{points.push(...v);const [s,k]=p.hold?.[i]??[];hold.push(s?number(s):-1);u.push(k??0);lockOf.push(id)});for(const v of p.normals)normals.push(...v);for(const f of p.faces)faces.push(base+f)}
   if(faces.length>from)g.addGroup(from,faces.length-from,row)
  }
- g.setAttribute('position',new T.Float32BufferAttribute(points,3));g.setAttribute('normal',new T.Float32BufferAttribute(normals,3));g.setIndex(faces);g.userData.sway={strands,hold,u};return g
+ g.setAttribute('position',new T.Float32BufferAttribute(points,3));g.setAttribute('normal',new T.Float32BufferAttribute(normals,3));g.setIndex(faces);g.userData.sway={strands,hold,u};g.userData.locks={rest:points,index:faces,lockOf,locks};return g
 }

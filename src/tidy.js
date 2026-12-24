@@ -33,9 +33,11 @@ export function flattenCrown(mask,counts){
 export function flattenLight(codes,rows,row,mid){for(let i=0;i<N;i++)if(rows[i]===row&&shade(codes[i])>mid)codes[i]+=mid-shade(codes[i])}
 // The lower edge of the hair over the face gets the next darker shade, a thin rim that keeps a fringe apart from the skin.
 export function fringeRim(codes,rows,hair,face){for(let i=0;i<N-SIZE;i++)if(rows[i]===hair&&rows[i+SIZE]===face&&ramp(codes[i])===hair&&shade(codes[i])>1)codes[i]--}
-// Where one lock lies over another, the pixel of the lower one gets the next darker shade, or two where the step is deep.
-// Lines shorter than least are left out. own: the ramp of the locks.
-export function lockLines(codes,seenRows,depth,isHair,own,least){
+// Where one lock lies over another, the pixel of the lower one gets the next darker shade, or two where the step is deep. own: the
+// ramp of the locks. step(i,j): how far one of two neighbors lies over the other in sprite pixels, below zero if j is the upper one.
+// from: the smallest step that gets a line. A line is judged as a whole, by its mean step, so it never falls apart into dots.
+// bare(i): is it on the top of the head, which stays free?   Lines shorter than least are left out.
+export function lockLines(codes,seenRows,{isHair,own,step,from,bare,least}){
  // Near a parting many thin ends meet. A pixel without company takes the lock most of its neighbors belong to.
  const rows=Array.from(seenRows)
  for(let pass=0;pass<3;pass++){
@@ -43,9 +45,16 @@ export function lockLines(codes,seenRows,depth,isHair,own,least){
   for(let i=0;i<N;i++){if(!isHair(old[i]))continue;const votes=new Map;for(const j of AROUND[i])if(isHair(old[j]))vote(votes,old[j]);if((votes.get(old[i])||0)<3&&votes.size)rows[i]=top(votes)}
  }
  // How much of each lock is seen in one piece. Slivers draw no line.
- const size=new Uint16Array(N),line=new Uint8Array(N),been=new Uint8Array(N),seen=new Uint8Array(N)
+ const size=new Uint16Array(N),line=new Uint8Array(N),been=new Uint8Array(N),seen=new Uint8Array(N),pairs=new Map
  for(let i=0;i<N;i++)if(!been[i]&&isHair(rows[i])){const p=patchOf(i,NEXT,j=>rows[j]===rows[i],been);for(const j of p)size[j]=p.length}
- for(let i=0;i<N;i++)if(isHair(rows[i])&&size[i]>9)for(const j of [i+1,i+SIZE])if(j<N&&size[j]>9&&(j!==i+1||j%SIZE)&&isHair(rows[j])&&rows[j]!==rows[i]){const step=Math.abs(depth[i]-depth[j]);if(step>.3){const k=depth[i]>depth[j]?i:j;line[k]=Math.max(line[k],step>1.8?2:1)}}
+ for(let i=0;i<N;i++)if(isHair(rows[i])&&size[i]>9)for(const j of [i+1,i+SIZE])if(j<N&&size[j]>9&&(j!==i+1||j%SIZE)&&isHair(rows[j])&&rows[j]!==rows[i]){
+  const s=step(i,j),k=s<0?i:j,key=Math.min(rows[i],rows[j])*256+Math.max(rows[i],rows[j]);if(!pairs.has(key))pairs.set(key,new Map)
+  const steps=pairs.get(key);steps.set(k,Math.max(steps.get(k)||0,Math.abs(s)))
+ }
+ for(const steps of pairs.values()){
+  const done=new Uint8Array(N)
+  for(const i of steps.keys())if(!done[i]){const patch=patchOf(i,AROUND,j=>steps.has(j),done);if(patch.reduce((s,p)=>s+steps.get(p),0)/patch.length>=from)for(const p of patch)if(!bare(p))line[p]=Math.max(line[p],steps.get(p)>1.2?2:1)}
+ }
  for(let i=0;i<N;i++)if(line[i]&&!seen[i]){const patch=patchOf(i,AROUND,j=>line[j],seen);if(patch.length>=least)for(const p of patch)if(ramp(codes[p])===own)codes[p]-=Math.min(shade(codes[p]),line[p])}
 }
 // Buns and tails are shapes of their own. Each gets a closed line where it lies over other hair.

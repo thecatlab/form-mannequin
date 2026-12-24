@@ -17,10 +17,14 @@ The Picture tab builds the sprite in eleven steps. All are off on the first star
 | 5 | Full shapes | Fills a pixel by how much of it the body covers | Filled from |
 | 6 | Clean pixels | Removes lone pixels, the largest color in a pixel wins | Smallest patch |
 | 7 | Clean lines | Evens out stair steps, along the figure and between colors | Strength |
-| 8 | Hair lines | Draws locks, buns, tails and braids | |
-| 9 | Lines between parts | Arm over body, hair over shirt, shirt over pants | From a depth of |
-| 10 | Outline | A line inside the edge, in the color of each part | Darkness, Colors per part |
+| 8 | Hair lines | Draws locks, buns, tails and braids | Method (3D hair or Previous), Locks (how many), Clear top |
+| 9 | Lines between parts | Arm over body, hair over shirt, shirt over pants | From a depth of, and a switch and strength for each place where parts meet |
+| 10 | Outline | A line along the edge, in the color of each part | Position (Inside or Around), Darkness, Colors per part |
 | 11 | Small palette | Joins colors that are nearly alike, usually to 16 to 24 | Never more than |
+
+**Where parts meet**, folded below step 9, has a row for every border of the character, such as Shirt and neck. Its switch takes away that line only. Auto is the color that Darkness gives; 1, 2 and 3 are shades of the part's own ramp, from light to dark, so they add no colors. Where the part is already as dark as its line, the line takes one shade more. With five shades per color or fewer there are fewer strengths. `borders.js` says which parts make which border.
+
+The outline lies Inside, on the last pixel of the figure, or Around it, on the first pixel outside, which leaves every pixel of the figure as it is. A pixel that a line between parts uses is never changed by the outline.
 
 Below the steps are the colors in the picture and the ten settings that always count: shades, sun and view. Every number has a button that takes it back to its start. Presets keep the whole picture and character under a name.
 
@@ -67,6 +71,7 @@ Animations
 Eyes, hair and clothes
 - `eyes.js` builds the eyes of the 3D view. `eye-pixels.js` holds a small drawing of each design for the front, the three-quarter view and the side. In the sprite the head decides where the eyes go and what covers them, and the drawing is set on whole pixels.
 - `hair.js` makes locks, plaits, braids around the head, buns, tails and ribbons. `hairstyles.js` arranges them into the sixteen styles.
+- `seams.js` takes the lines between locks from the 3D hair. It finds every place where one lock comes out from under another once, on the hair at rest, and keeps it fixed to the lock, so the lines stay the same in every frame. While it is on, the head moves in whole sprite pixels, counted from where it is on a character that just stands. With Method on Previous, `tidy.js` looks for the lines in the pixels of every picture instead.
 - `clothes.js` cuts the clothes. `tidy.js` cleans hair, clothes and face in the sprite: it draws the lines between locks and removes specks, puts a closed line around buns and tails, and draws the strands of the crown braid pixel by pixel on the band where the model has it.
 - `node bake-hair.cjs` draws the tiles (`hair-thumbs.json`). Run `node build.cjs` before and after it.
 

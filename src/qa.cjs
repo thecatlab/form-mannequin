@@ -1,4 +1,4 @@
-// Checks Character Studio. node qa.cjs [start|page|steps|sprite|marks|zoom|body|figure|presets|idles|feet|eyes|hair|clothes]
+// Checks Character Studio. node qa.cjs [start|page|steps|borders|outline|sprite|marks|zoom|body|figure|presets|idles|feet|eyes|hair|clothes]
 // Without a name it runs all of them, one after the other. hair is the longest: hair 1/2 and hair 2/2 can run side by side, and so can those of body.
 // ALL has every step on, PLAIN none, as on the first start.
 const {chromium}=require('playwright-core'),path=require('path'),fs=require('fs')
@@ -8,7 +8,7 @@ const FIXED={pose:1,skin:{on:false,tone:22},eyes:''}
  const check=(pass,name)=>{pass?ok++:failed++;if(!pass)console.log('FAIL',name)}
  const p=await b.newPage({viewport:{width:1200,height:640}});p.on('pageerror',e=>check(false,'page error '+e.message));p.on('console',m=>['error','warning'].includes(m.type())&&!/GPU stall|fallback|swiftshader|willReadFrequently/i.test(m.text())&&check(false,'console '+m.text().slice(0,400)))
  // What is used on a closed tab, or among the closed sizes of a body part, is opened first. The page part checks the tabs themselves.
- const open=async q=>{const l=p.locator(q).first();if(await l.count())await l.evaluate(e=>{const t=e.closest('[role=tabpanel]'),m=e.closest('.part .more');if(t?.hidden)studio.show(t.id.replace('-tab',''));if(m?.hidden)m.parentElement.querySelector('.open').click()})}
+ const open=async q=>{const l=p.locator(q).first();if(await l.count())await l.evaluate(e=>{const t=e.closest('[role=tabpanel]'),m=e.closest('.part .more')??e.closest('#borders');if(t?.hidden)studio.show(t.id.replace('-tab',''));if(m?.hidden)m.parentElement.querySelector('.open').click()})}
  for(const k of ['click','fill','press','isVisible','selectOption']){const f=p[k].bind(p);p[k]=async(q,...a)=>{await open(q);return f(q,...a)}}
  await p.goto('file://'+path.resolve(__dirname,'../docs/index.html'));await p.waitForFunction(()=>window.studio)
  const STEPS=await p.evaluate(()=>studio.allSteps(true))
@@ -85,6 +85,62 @@ const FIXED={pose:1,skin:{on:false,tone:22},eyes:''}
  // The swatches show the colors of the picture.
  for(const on of [true,false]){await p.click(on?'#all-on':'#all-off');await frame();const c=await p.evaluate(()=>{const d=document.querySelector('#sprite').getContext('2d').getImageData(0,0,64,64).data,s=new Set;for(let i=0;i<d.length;i+=4)if(d[i+3])s.add(d.slice(i,i+3).join());return [s.size,document.querySelectorAll('#colors i:not(.away)').length,parseInt(document.querySelector('#color-count').textContent)]});check(c[0]===c[1]&&c[1]===c[2],'the swatches count right: '+c)}
  }
+ if(runs('borders')){
+ // Lines between parts, for each place where two parts meet: a switch and three strengths.
+ const keys=await p.evaluate(()=>[...document.querySelectorAll('[data-border]')].map(e=>e.dataset.border));check(keys.length===11,'eleven borders: '+keys)
+ await fixed();const r=await p.evaluate(keys=>{
+  const T=studio,out={seen:{},wrong:[],alone:[],extra:[],equal:[],weaker:[],steps:0,levels:{}},hex=c=>'#'+[...c].map(n=>n.toString(16).padStart(2,'0')).join('').toUpperCase(),luma=(d,i)=>.299*d[i*4]+.587*d[i*4+1]+.114*d[i*4+2]
+  T.eyes.design='';T.skin.on=true
+  for(const [fig,style,o,anim] of [['male','plaits',{top:'tshirt',bottom:'pants',shoes:''},['cheer',3]],['female','pony',{top:'tshirt',bottom:'shorts',shoes:'shoes'},null],['male','',{top:'',bottom:'',shoes:''},['wait',4]],['female','crown',{top:'',bottom:'pants',shoes:'shoes'},['belt',2]]])for(const angle of [0,45,90,180,315]){
+   T.figure(fig);T.hair.style=style;Object.assign(T.clothes,o);anim?T.start(anim[0],anim[1],true):T.start(null);T.state.pose=anim?0:3
+   const draw=v=>{Object.assign(T.values,T.START,{angle,shades:6,full:true,partLines:true},v);T.render();return {data:T.made.data.slice(),lines:new Map([...T.made.lines].map(([i,l])=>[i,l.at])),used:T.made.used}},name=[fig,style||'bald',angle].join(' ')
+   const all=draw({}),none=draw(Object.fromEntries(keys.map(k=>[k,false]))),bare=draw({partLines:false});if(none.lines.size||none.data.join()!==bare.data.join())out.wrong.push(name+' all off leaves lines')
+   const ramps=new Set(T.ramps().flat().map(h=>h.toUpperCase()))
+   for(const k of new Set(all.lines.values())){
+    if(!keys.includes(k)){out.wrong.push(name+' no such border '+k);continue}
+    out.seen[k]=(out.seen[k]||0)+1;const without=draw({[k]:false});if([...without.lines.values()].includes(k))out.wrong.push(name+' '+k+' stays');
+    // The others stay as they are, but for a pixel or two at the ends, where two lines met.
+    const mine=[...all.lines].filter(([,at])=>at===k).map(([i])=>i),lost=[...all.lines.keys()].filter(i=>all.lines.get(i)!==k&&!without.lines.has(i)).length;if(lost>4)out.alone.push([name,k,lost].join(' '))
+    const set=[1,2,3].map(level=>draw({[k+'Level']:level}));set.forEach((s,n)=>{for(const i of mine)if(!ramps.has(hex(s.data.slice(i*4,i*4+3)))){out.extra.push([name,k,n+1].join(' '));break}
+     for(const i of all.lines.keys())if(all.lines.get(i)!==k&&[0,1,2].some(c=>s.data[i*4+c]!==all.data[i*4+c])){out.wrong.push([name,k,n+1,'changes another line'].join(' '));break}})
+    const mean=set.map(s=>mine.reduce((a,i)=>a+luma(s.data,i),0)/mine.length);out.steps++;if(!(mean[0]>=mean[1]&&mean[1]>=mean[2]&&mean[0]>mean[2]+2))out.weaker.push([name,k,mean.map(Math.round)].join(' '));else if(mean[0]<mean[1]+2||mean[1]<mean[2]+2)out.equal.push([name,k,mean.map(Math.round)].join(' '))
+   }
+   // Few shades leave fewer strengths, and nothing breaks. With Small palette only its colors are used.
+   for(const shades of [2,3,5,9])for(const level of [1,3]){const s=draw({shades,small:true,...Object.fromEntries(keys.map(k=>[k+'Level',level]))}),pal=new Set(T.made.palette.map(h=>h.toUpperCase()));for(const c of s.used)if(!pal.has(hex(c.split(',').map(Number)))){out.extra.push([name,shades,level,c].join(' '));break}}
+  }
+  return out},keys)
+ console.log('borders seen '+JSON.stringify(r.seen)+', '+r.steps+' with three strengths');check(keys.every(k=>r.seen[k]),'every border occurs: '+keys.filter(k=>!r.seen[k]));check(!r.wrong.length,'a switch takes away its own line only: '+r.wrong.slice(0,8));check(!r.alone.length,'the other lines stay: '+r.alone.slice(0,8));check(!r.extra.length,'a strength is a shade of the part: '+r.extra.slice(0,8));check(!r.weaker.length,'3 is darker than 1, and 2 never outside them: '+r.weaker.slice(0,8));check(r.equal.length<=r.steps*.12,'mostly three clear strengths. Two are alike only where the part is as dark as its line: '+r.equal.slice(0,12))
+ // On the page: folded at first, only the borders of this character, kept by a reload, a preset, All on and Reset.
+ await stored({...FIXED,skin:{on:true,tone:22,top:true},values:{partLines:true},look:{hair:{style:'plaits'},clothes:{top:'tshirt',bottom:'pants',shoes:''}}});check(await p.evaluate(()=>document.querySelector('#borders').hidden),'folded at first')
+ const shown=()=>p.evaluate(()=>[...document.querySelectorAll('[data-border]')].filter(e=>!e.hidden).map(e=>e.dataset.border)),row=k=>`[data-border=${k}] `;check(!(await shown()).includes('shoes')&&(await shown()).length===10,'no row for shoes while barefoot: '+await shown())
+ await p.click('[data-step=partLines] .open');check(await p.evaluate(()=>!document.querySelector('#borders').hidden),'opens');const first=await shot();await p.click(row('shirtNeck')+'input');await frame();check(await shot()!==first&&(await p.inputValue('#changes')).includes('shirtNeck off')&&await p.isDisabled(row('shirtNeck')+'button'),'switched off')
+ await p.click(row('hairFace')+'button[value="1"]');await frame();check((await p.inputValue('#changes')).includes('hairFaceLevel 1')&&await p.getAttribute(row('hairFace')+'button[value="1"]','aria-pressed')==='true','a strength is picked');check(await p.innerText('[data-step=partLines] output')==='1 off, 1 set','the head of the list counts them')
+ const mine=await shot();await again();check(await shot()===mine,'both survive a reload');await p.fill('#presets input','Lines');await p.click('#presets button');await p.click('#reset');await frame();check(await p.evaluate(()=>JSON.stringify(studio.values)===JSON.stringify(studio.START)),'Reset picture');await p.selectOption('#presets select',{label:'Lines'});await frame();check(await shot()===mine,'a preset brings them back')
+ await p.click('#all-off');await p.click('#all-on');await frame();check(!await p.isChecked(row('shirtNeck')+'input')&&await p.evaluate(()=>studio.values.hairFaceLevel===1),'All on keeps them');await p.click(row('shirtNeck')+'input');await p.click(row('hairFace')+'button[value="0"]');await p.click('#all-off');await p.click('[data-step=partLines] input');await frame();check(await shot()===first,'and back')
+ await p.fill('[data-key=shades] input','5');await p.press('[data-key=shades] input','Enter');await frame();check(await p.locator(row('hairFace')+'button:not([hidden])').count()===3,'five shades leave two strengths');await p.click('#subject [value=cube]');await frame();check(!(await shown()).length&&!await p.isVisible('[data-step=partLines] .open'),'none for a cube');await p.evaluate(()=>localStorage.clear())
+ }
+ if(runs('outline')){
+ // The outline inside or around, and that it leaves the lines between parts alone.
+ await fixed();const r=await p.evaluate(()=>{
+  const T=studio,out={n:0,lines:0,shared:0,moved:[],figure:[],holes:[],loose:[],cut:[],palette:[],same:[]},near=i=>[i%64?i-1:-1,i%64<63?i+1:-1,i-64,i+64].filter(j=>j>=0&&j<4096);T.eyes.design='';T.skin.on=true
+  for(const [fig,style,o,anim] of [['male','plaits',{top:'tshirt',bottom:'pants',shoes:''},['cheer',3]],['female','pony',{top:'tshirt',bottom:'shorts',shoes:'shoes'},null],['male','spiky',{top:'',bottom:'',shoes:''},['wait',4]],['female','crown',{top:'',bottom:'pants',shoes:'shoes'},['belt',2]],['female','down',{top:'tshirt',bottom:'pants',shoes:'shoes'},['stretch',5]]])for(const angle of [0,45,90,180,315])for(const more of [{},{small:true},{...T.allSteps(true)},{small:true,hairFaceLevel:1,armsLevel:2,legsLevel:3,shirtNeck:false}]){
+   T.figure(fig);T.hair.style=style;Object.assign(T.clothes,o);anim?T.start(anim[0],anim[1],true):T.start(null);T.state.pose=anim?0:3;out.n++
+   const draw=v=>{Object.assign(T.values,T.START,{angle,shades:6,full:true,partLines:true},more,v);T.render();return {d:T.made.data.slice(),lines:new Map(T.made.lines),used:T.made.used,palette:T.made.palette}},px=(s,i)=>s.d.slice(i*4,i*4+4).join(),name=[fig,style,angle,JSON.stringify(more).slice(0,30)].join(' ')
+   const none=draw({outline:false}),inside=draw({outline:true}),around=draw({outline:true,around:true}),own=[...none.lines.keys()];out.lines+=own.length
+   for(const s of [inside,around]){const now=[...s.lines].filter(([,l])=>l.at).map(([i])=>i);if(now.sort().join()!==own.slice().sort().join()||own.some(i=>px(s,i)!==px(none,i)))out.moved.push(name)}
+   for(const i of own)if(near(i).some(j=>!none.d[j*4+3]))out.shared++
+   // Inside, the figure keeps its shape and its whole edge is a line. Around, nothing of the figure changes, and every empty pixel beside it is a line.
+   let grown=0,bare=0,holes=0,loose=0,cut=0;for(let i=0;i<4096;i++){const full=none.d[i*4+3]>0;if(!full!==!inside.d[i*4+3])grown++;if(full&&near(i).some(j=>!none.d[j*4+3])&&!inside.lines.has(i))bare++
+    if(full&&px(around,i)!==px(none,i))grown++;if(!full&&near(i).some(j=>none.d[j*4+3])&&!around.d[i*4+3])holes++;if(!full&&around.d[i*4+3]&&!near(i).some(j=>none.d[j*4+3]))loose++;if(full&&(i%64===0||i%64===63||i<64||i>=4032))cut++}
+   if(grown)out.figure.push(name+' '+grown);if(bare||holes)out.holes.push([name,bare,holes].join(' '));if(loose)out.loose.push(name+' '+loose);if(cut)out.cut.push(name+' '+cut);if(inside.d.join()===around.d.join())out.same.push(name)
+   for(const s of [inside,around])if(s.palette){const pal=new Set(s.palette.map(h=>[1,3,5].map(k=>parseInt(h.slice(k,k+2),16)).join()));if([...s.used].some(c=>!pal.has(c)))out.palette.push(name)}
+  }
+  return out})
+ console.log(`outline: ${r.n} pictures, ${r.lines} pixels of lines between parts, ${r.shared} of them on the edge of the figure. the figure touches the frame in ${r.cut.length}`)
+ check(r.shared>50,'the test has pixels that both want: '+r.shared);check(!r.moved.length,'the outline never changes a line between parts: '+r.moved.slice(0,6));check(!r.figure.length,'inside keeps the shape, around keeps the figure: '+r.figure.slice(0,6));check(!r.holes.length,'no holes in the outline: '+r.holes.slice(0,6));check(!r.loose.length,'around touches the figure: '+r.loose.slice(0,6));check(!r.palette.length,'only colors of the palette: '+r.palette.slice(0,6));check(!r.same.length,'the two differ');if(r.cut.length)console.log('at the frame: '+r.cut.slice(0,6))
+ await fixed(true);check(!await p.isVisible('#outline-side'),'position is folded while off');await p.click('[data-step=outline] input');await frame();const inside=await shot(),q=n=>`#outline-side button[value="${n}"]`;check(await p.getAttribute(q(0),'aria-pressed')==='true','inside to start with')
+ await p.click(q(1));await frame();const around=await shot();check(around!==inside&&(await p.inputValue('#changes')).includes('around')&&await p.getAttribute(q(1),'aria-pressed')==='true','Around');await again();check(await shot()===around,'survives a reload');await p.click(q(0));await frame();check(await shot()===inside,'and back inside');await p.click(q(1));await p.click('#reset');await frame();check(await p.evaluate(()=>!studio.values.around),'Reset picture puts it inside')
+ }
  if(runs('sprite')){
  // What the sprite promises, over many characters, poses and directions.
  await fixed()
@@ -110,6 +166,30 @@ const FIXED={pose:1,skin:{on:false,tone:22},eyes:''}
   return out})
  const mean=a=>(a.reduce((x,y)=>x+y,0)/a.length).toFixed(1);console.log(`${r.n} characters. palette ${Math.min(...r.sizes)} to ${Math.max(...r.sizes)}, mean ${mean(r.sizes)}. in one picture ${Math.min(...r.used)} to ${Math.max(...r.used)}. lone pixels ${mean(r.lone)}. shadow asked and got ${r.shares.join(' ')}`)
  check(!r.plain.length,'with every step off it is the plain picture: '+r.plain.slice(0,6));check(!r.repeat.length,'drawn twice, the same: '+r.repeat);check(!r.palette.length,'never more than 32 colors: '+r.palette);check(r.sizes.filter(n=>n>=14&&n<=26).length>r.n*.8,'most have about 16 to 24 colors: '+r.sizes);check(!r.stray.length,'only colors of the palette: '+r.stray.slice(0,5));check(!r.alpha.length,'the outline stays inside: '+r.alpha.slice(0,5));check(!r.inside.length,'and has no holes: '+r.inside.slice(0,8));check(+mean(r.lone)<.5,'hardly any lone pixels: '+r.lone);check(r.shares.every(([a,b])=>Math.abs(a-b)<9),'the shadow area follows its number: '+r.shares.join(' '))
+ // Hair lines: more Locks only adds lines, apart from a pixel or two that Clean pixels tidies afterwards, and Clear top keeps them off the top of the head.
+ await fixed();const locks=await p.evaluate(()=>{const T=studio,out={lost:[],most:0,few:0,many:0,top:0,low:0,free:0};T.eyes.design=''
+  for(const seams of [true,false])for(const all of [false,true])for(const h of ['plaits','mop','down','pony','short','spiky'])for(const a of [0,45,180,270]){
+   T.hair.style=h;Object.assign(T.values,T.START,T.allSteps(all),{full:true,outline:false,partLines:false,angle:a,pitch:25,seams,hairLines:seams,locks:0});T.render();const bare=T.made.codes.slice()
+   const lines=(locks,clearTop)=>{Object.assign(T.values,{hairLines:true,locks,clearTop});T.render();return new Set([...T.made.codes.keys()].filter(i=>T.made.codes[i]!==bare[i]))}
+   let last=null;for(const n of [0,30,60,100]){const now=lines(n,0);const gone=last?[...last].filter(i=>!now.has(i)).length:0;if(gone>(all?2:0))out.lost.push([seams?'3D':'pixels',h,a,all,n,gone].join(' '));out.most=Math.max(out.most,gone);last=now;if(!n)out.few+=now.size;if(n===100)out.many+=now.size}
+   // The top: the first six rows of the hair.
+   const first=bare.findIndex(c=>c>=0)>>6,high=set=>[...set].filter(i=>(i>>6)<first+6).length,cleared=lines(100,40);out.top+=high(last);out.free+=high(cleared);out.low+=cleared.size-high(cleared)}
+  T.hair.style='';return out})
+ console.log('hair lines '+JSON.stringify(locks));check(!locks.lost.length,'more Locks never takes a line away: '+locks.lost);check(locks.many>locks.few*2,'Locks changes how many lines there are');check(locks.top>100&&locks.free<locks.top*.15,'Clear top frees the top of the head');check(locks.low>100,'and leaves the lines below')
+ // The lines from the 3D hair: every hairstyle of both bodies has them (few under the crown braid, which covers the locks), and they hardly change while the character only goes up and down. The previous way is still there.
+ await fixed();const held=await p.evaluate(()=>{const T=studio,A=T.about(),out={none:[],few:[],restless:[],now:0,before:0};T.eyes.design=''
+  const lock=r=>A.isHair(r)&&!A.isShape(r),differ=(a,b)=>{let best=1e9;for(let d=-3;d<=3;d++){let n=0;for(let i=256;i<3840;i++)if(a[i]!==b[i+d*64])n++;best=Math.min(best,n)}return best}
+  for(const figure of ['male','female']){T.figure(figure);for(const h of [...document.querySelectorAll('#hair-tiles button')].map(b=>b.value)){
+   T.hair.style=h;for(const seams of [true,false]){let change=0,size=0;for(const angle of [45,180]){
+    const frames=[0,1,2].map(k=>{T.start('cheer',k,true);const at=on=>{Object.assign(T.values,T.START,{angle,seams,hairLines:true,locks:on?60:0,clearTop:25});T.render();return T.made};const made=at(true),codes=made.codes.slice(),rows=made.rows.slice();if(seams&&!made.seams)out.none.push(figure+' '+h);const bare=at(false).codes;return Array.from(codes,(c,i)=>+(lock(rows[i])&&c<bare[i]))})
+    for(let k=0;k<2;k++)change+=differ(frames[k],frames[k+1]);if(seams)size+=frames.flat().reduce((x,y)=>x+y,0)/3}
+    out[seams?'now':'before']+=change;if(seams){if(size<(h==='crown'?1:8))out.few.push(figure+' '+h+' '+size);if(change>size*.6)out.restless.push([figure,h,change,Math.round(size)].join(' '))}}}}
+  T.figure('male');T.start(null);T.hair.style='';return out})
+ console.log('lines from the 3D hair '+JSON.stringify(held));check(!held.none.length,'every hairstyle has seams: '+held.none);check(!held.few.length,'and shows them: '+held.few);check(!held.restless.length,'which stay as they are when the head goes up and down: '+held.restless);check(held.now<held.before*.3,'far steadier than the previous way')
+ // The choice in the panel.
+ const way=n=>`#hair-method [value="${n}"]`;await p.evaluate(()=>{Object.assign(studio.values,studio.START,{hairLines:true,angle:180});studio.hair.style='mop';studio.show('picture');studio.render();studio.sync()});const from3D=await shot()
+ check(await p.getAttribute(way(0),'aria-pressed')==='true','3D hair is the start');await p.click(way(1));await frame();const previous=await shot();check(previous!==from3D&&(await p.inputValue('#changes')).includes('previous hair lines')&&await p.getAttribute(way(1),'aria-pressed')==='true','Previous draws the lines the old way');await p.click(way(0));await frame();check(await shot()===from3D,'and back again');check(!await p.isVisible('#hair-method-note'),'no note while it works')
+ await p.evaluate(()=>{const m=studio.man.sockets.Head.children.find(c=>c.visible&&c.geometry?.userData.locks),d=m.geometry.userData;window.keptSeams=d.seams;d.seams=[];studio.render();studio.sync()});check(await p.isVisible('#hair-method-note')&&await p.evaluate(()=>!studio.made.seams),'without seams it uses the previous way and says so');await p.evaluate(()=>{studio.man.sockets.Head.children.find(c=>c.visible&&c.geometry?.userData.locks).geometry.userData.seams=window.keptSeams;studio.hair.style='';studio.render();studio.sync()})
  // The shades are those of the color ramp skill: 150 percent between them, with the full turn at Purple 100.
  const {execFileSync}=require('child_process'),tool=path.join(require('os').homedir(),'.claude/skills/color-ramp/scripts/color-ramp.cjs')
  if(fs.existsSync(tool))for(const hex of ['#C8553D','#4A76B8','#E0B04C','#6B4130']){const want=(execFileSync('node',[tool,'ramp','--base',hex,'--method','munsell','--count','5']).toString().match(/#[0-9a-f]{6}/gi)||[]).map(h=>h.toLowerCase()),have=await p.evaluate(h=>{Object.assign(studio.values,studio.START,{purple:100});return studio.tones(h).map(c=>c.toLowerCase())},hex);check(have.every(h=>want.includes(h)),`the ramp of ${hex}: ${have} is not ${want}`)}

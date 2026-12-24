@@ -5,8 +5,10 @@ import {shadePlaces,rgb} from './shade'
 import {covered,fillMask,owners} from './fill'
 import {evenBorders,evenOutline} from './clean-lines'
 import {AROUND,NEXT,braidStrands,dropCrumbs,flattenCrown,flattenLight,fringeRim,lockLines,patchOf,shapeLines,tidyPatches} from './tidy'
+import {drawSeams} from './seams'
 import {drawLines} from './outline'
-import {characterPalette,lineShade} from './palette'
+import {characterPalette,lineShade,strongLine} from './palette'
+import {borderOf,levelOf,levelShade} from './borders'
 const SIZE=64,N=SIZE*SIZE,MID=K>>1
 const rowsAt=new Int16Array(W*W),light=new Float32Array(W*W),blocked=new Float32Array(W*W),flip=p=>(W-1-(p/W|0))*W+p%W
 // Material and light of every point, from the top left.
@@ -18,10 +20,14 @@ export function brightness(raw){
  const out={free:[],cast:[]};for(let y=0;y<W;y+=2)for(let x=0;x<W;x+=2){const q=(y*W+x)*4;if(raw[q+2]>=0)out[raw[q+1]>.5?'cast':'free'].push(raw[q])}
  return out
 }
+// How far one lock has to lie over another to get a line, in sprite pixels. locks: 0 to 100.
+const lockFrom=locks=>{const less=1-locks/100;return less*(1+less)/2}
 // v: the settings.   cuts: the light limits.   ramps: for every material the colors from dark to light, as hex, and numbers: the same as [r, g, b].
 // about: what the materials are. limb(row), kind(row), name(row), worn: rows whose colors this character has,
 // HAIR, DEEP, HEAD, KNOT, RIBBON: rows. isHair, isShape, isBraid, isCloth: tests for a row.   least: the smallest patch in the hair.
-export function makeSprite(raw,{v,cuts,ramps,numbers,about,least=6,cool}){
+// seams: where the lines between locks are, from seams.js, or null to look for them in the pixels instead.
+// crown(x,y,depth): how far a place is from the top of the head, in degrees around the middle of the head.
+export function makeSprite(raw,{v,cuts,ramps,numbers,about,least=6,cool,seams,crown}){
  const {limb,isHair,isShape,isBraid,isCloth,HAIR,HEAD}=about,places=shadePlaces(v.shades),mid=places.indexOf(.5),last=v.shades-1
  const hasHair=about.hair
  // Materials with the same colors share one ramp, the one of the first of them.
@@ -77,7 +83,8 @@ export function makeSprite(raw,{v,cuts,ramps,numbers,about,least=6,cool}){
   // All locks count as one while the patches are tidied, but buns, tails and braids keep their own light.
   const at=rows.map(r=>isHair(r)&&!isShape(r)?HAIR:r),ribbon=r=>r===about.RIBBON
   if(v.clean){tidyPatches(codes,at,r=>r===HAIR,least);tidyPatches(codes,at,isShape,3);flattenLight(codes,at,HEAD,mid);tidyPatches(codes,at,r=>r===HEAD,4)}
-  if(v.hairLines)lockLines(codes,rows,depth,r=>isHair(r)&&!isShape(r),hairRamp,5)
+  if(v.hairLines&&seams)seamLines()
+  else if(v.hairLines)lockLines(codes,rows,{isHair:r=>isHair(r)&&!isShape(r),own:hairRamp,step:overlap,from:lockFrom(v.locks),bare:i=>crown(i%SIZE,i>>6,depth[i])<v.clearTop,least:5})
   if(v.clean){dropCrumbs(codes,at,ribbon,3);for(let i=0;i<N;i++)if(ribbon(rows[i])&&!ribbon(at[i]))rows[i]=at[i];tidyPatches(codes,at,r=>r===HAIR,2)}
   if(v.hairLines){shapeLines(codes,rows,depth,r=>r===about.KNOT,isHair,hairRamp);braidStrands(codes,rows,depth,isBraid,isHair,hairRamp,v.shades);fringeRim(codes,at.map(r=>r===HAIR?hairRamp:r===hairRamp?-1:r),hairRamp,HEAD)}
  }
@@ -86,21 +93,47 @@ export function makeSprite(raw,{v,cuts,ramps,numbers,about,least=6,cool}){
  let lines=new Map
  if(v.outline||v.partLines){
   const main=row=>isHair(row)?HAIR:row,parts=new Map,part=row=>{const r=main(row);if(!parts.has(r)){const base=ramps[r][mid],name=about.name(r);parts.set(r,{id:name+base,name,base,row:r})}return parts.get(r)}
+  const met=new Map,border=(a,b)=>{const key=a<<8|b;if(!met.has(key))met.set(key,borderOf(...[a,b].map(r=>({name:about.name(r),limb:limb(r),torso:about.torso(r)}))));return met.get(key)}
   const near=new Map,shadeIn=i=>{const c=codes[i],r=rampOf[main(rows[i])];if(c>>4===r)return c&15;const k=c*1e3+r;if(!near.has(k)){const px=colorOf(c),off=numbers[r].map(q=>q.reduce((s,n,j)=>s+Math.abs(n-px[j]),0));near.set(k,off.indexOf(Math.min(...off)))}return near.get(k)}
   const drawn=drawLines({rows,depth,normals,color:i=>colorOf(codes[i])},{part,level:i=>places[shadeIn(i)],piece:row=>isHair(row)?'hair':limb(row),hair:row=>isShape(row)?2:isHair(row)?1:0,face:HEAD,
-   lighter:i=>{const k=shadeIn(i);return k<mid?rampOf[main(rows[i])]*16+k+1:null},cool,reds:v.warmSkin},{outline:v.outline,partLines:v.partLines,dark:v.lineDark,most:v.lineColors,step:v.lineStep})
+   lighter:i=>{const k=shadeIn(i);return k<mid?rampOf[main(rows[i])]*16+k+1:null},border,shown:at=>v[at],cool,reds:v.warmSkin},{outline:v.outline,around:v.around,partLines:v.partLines,dark:v.lineDark,most:v.lineColors,step:v.lineStep})
   lines=drawn.lines;for(const [i,c] of drawn.lifted)codes[i]=c
  }
  // ---- Colors. All colors that this character can have, whatever the pose or direction, become one small palette.
  const seen=new Set,palette=v.small?characterPalette(about.worn.filter(r=>r>=0).map(r=>({name:about.name(r),colors:ramps[r]})).filter(r=>{const k=r.colors.join();return !seen.has(k)&&seen.add(k)}),v.most):null
- const hex=c=>{const h=ramps[c>>4][c&15];return palette?palette.of.get(h)??h:h},shown=new Map,used=new Set,data=new Uint8ClampedArray(N*4)
+ const inPalette=h=>palette?.of.get(h)??h,hex=c=>inPalette(ramps[c>>4][c&15]),shown=new Map,used=new Set,data=new Uint8ClampedArray(N*4)
+ // What a line is compared with: the pixels beside it that are no line. Lines between parts do not look at the outline, so it never changes them.
+ const beside=(i,own)=>NEXT[i].filter(j=>codes[j]>=0&&!(own?lines.get(j)?.at:lines.has(j)))
  for(let i=0;i<N;i++){
-  if(codes[i]<0)continue
-  const line=lines.get(i);let c
-  if(!line)c=hex(codes[i]);else if(palette)c=lineShade(line.ink,ramps[about.inkRow(line.p)],palette,NEXT[i].filter(j=>codes[j]>=0&&!lines.has(j)).map(j=>hex(codes[j])));else c=line.ink
+  const line=lines.get(i),level=line?.at?v[levelOf(line.at)]:0;let c
+  if(codes[i]<0&&!line)continue // An outline around the figure lies on empty pixels.
+  if(!line)c=hex(codes[i])
+  else if(level)c=strongLine(ramps[about.inkRow(line.p)],levelShade(level,mid),inPalette,beside(i,true).filter(j=>codes[j]>>4===rampOf[line.p.row]).map(j=>hex(codes[j])))
+  else if(palette)c=lineShade(line.ink,ramps[about.inkRow(line.p)],palette,beside(i,!!line.at).map(j=>hex(codes[j])));else c=line.ink
   const key=String(c);if(!shown.has(key))shown.set(key,typeof c==='string'?rgb(c):c);const px=shown.get(key);used.add(px.join());data.set(px,i*4);data[i*4+3]=255
  }
- return {data,rows,codes,depth,normals,mask,lines,palette:palette?.colors??null,used,shares:shares.map(n=>n/(filled||1))}
+ return {data,rows,codes,seams:!!seams,depth,normals,mask,lines,palette:palette?.colors??null,used,shares:shares.map(n=>n/(filled||1))}
+ // The lines between locks from the 3D hair. A place of a seam is in view if nothing lies clearly in front of it.
+ function seamLines(){
+  const lock=r=>isHair(r)&&!isShape(r),many=Math.ceil(seams.length*v.locks/100)
+  drawSeams(codes,seams.slice(0,many),{own:hairRamp,free:i=>lock(rows[i])&&NEXT[i].every(j=>rows[j]>=0),seen:(x,y,far)=>{
+   const a=Math.floor(x*K),b=Math.floor(y*K);if(a<1||b<1||a>W-2||b>W-2||crown(x-.5,y-.5,far)<v.clearTop)return false
+   for(const q of [b*W+a,b*W+a-1,b*W+a+1,(b-1)*W+a,(b+1)*W+a])if(lock(rowsAt[q])&&raw[flip(q)*4+3]>far-.9*v.zoom)return true
+   return false}})
+ }
+ // How far pixel i lies over its neighbor j, to the right or below, in sprite pixels. Below zero, j is the upper one. The surface itself
+ // falls away on a round head, so its own slope is taken off, and only the step between the two is left. A groove between them counts too.
+ function overlap(i,j){
+  const by=j===i+1?1:W,side=by===1?W:1,start=(i>>6)*K*W+i%SIZE*K,last=2*K-1,at=k=>raw[flip(k)*4+3];let sum=0,deep=0,n=0
+  for(let lane=0;lane<K;lane++){
+   const p=start+lane*side,falls=[],d=[];let ok=true
+   for(let k=0;k<=last;k++){const q=p+k*by;if(rowsAt[q]<0){ok=false;break}d.push(at(q));if(k&&rowsAt[q]===rowsAt[q-by])falls.push(d[k]-d[k-1])}
+   if(!ok||!falls.length)continue
+   falls.sort((a,b)=>a-b);const slope=falls[falls.length>>1],off=d.map((z,k)=>z-d[0]-slope*k);sum+=off[last];deep+=Math.max(...off)-Math.max(0,off[last]);n++
+  }
+  if(!n)return 0
+  return Math.abs(sum)>=deep?sum/n:sum<0?-deep/n:deep/n
+ }
  // A pixel that hangs on by one side only is a burr on the outline.
  function dropBurrs(){const burrs=[];for(let i=0;i<N;i++)if(codes[i]>=0&&NEXT[i].filter(j=>codes[j]>=0).length<=1)burrs.push(i);for(const i of burrs)codes[i]=rows[i]=points[i]=-1}
  // Patches smaller than the limit join the most similar patch next to them, of the same material if they can.

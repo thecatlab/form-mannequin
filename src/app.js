@@ -1,12 +1,13 @@
 // Character Studio: the 3D model on the left, the 64 by 64 sprite made from it on the right. Drag either one to turn it, double-click
 // to reset the view. character.js holds the character, settings.js every setting of the picture, sprite.js the steps that make the
 // sprite. This file draws them and connects them to the page.
-import {CLIPS,CALM,BODY,BODY_FIELDS,FIGURES,PLACES,about,bodyKey,bodySizes,bodyValue,clip,clothes,config,eyeDesign,eyeInks,eyes,figure,firstSizes,fullLook,hair,isPose,man,ownFrame,partColor,pickEyes,play,playing,ramps,readLook,setBody,shadesOf,skin,stand,start,state,steps,view,wearEyes,wearLook,wearSkin} from './character'
+import {CLIPS,CALM,BODY,BODY_FIELDS,FIGURES,PLACES,about,bodyKey,bodySizes,bodyValue,bordersWorn,clip,clothes,config,eyeDesign,eyeInks,eyes,figure,firstSizes,fullLook,hair,hairSeams,isPose,man,ownFrame,partColor,pickEyes,play,playing,ramps,readLook,setBody,shadesOf,skin,stand,start,state,steps,view,wearEyes,wearLook,wearSkin} from './character'
 import {BASE,RANGE,START,STEPS,allSteps,fromOld,whole} from './settings'
 import {brightness,makeSprite} from './sprite'
+import {BORDERS,levelOf,levelsIn} from './borders'
 import {shadeNames,shadeShares,shareCuts} from './shares'
 import {coolOf} from './munsell-shades'
-import {rgb} from './shade'
+import {rgb,shadePlaces} from './shade'
 import {SKINS,SKIN_START} from './defaults'
 import {stepper} from './stepper'
 import {markTool} from './marks'
@@ -19,6 +20,7 @@ import thumbs from './idle-thumbs.json'
 import hairThumbs from './hair-thumbs.json'
 import {EYES,EYES_START} from './eyes'
 import {drawEyes,headView} from './eye-pixels'
+import {crownView} from './hair'
 import {WARDROBE} from './clothes'
 import {SWINGS} from './sway'
 import {HAIRSTYLES,HAIR_COLORS,hairstyle} from './hairstyles'
@@ -42,7 +44,7 @@ function limits(v){
 let made=null // The last sprite, as sprite.js gives it.
 function draw(v,sprite,model){
  const cool=coolOf(v.purple),colors=ramps(v,cool),numbers=colors.map(r=>r.map(rgb)),cuts=limits(v),what=about()
- stand(v);view.look(v);made=makeSprite(view.read(),{v,cuts,ramps:colors,numbers,about:what,least:hairstyle(hair.style)?.least,cool})
+ stand(v);view.look(v);const seams=v.seams&&v.hairLines?hairSeams(v):null;made=makeSprite(view.read(),{v,cuts,ramps:colors,numbers,about:what,least:hairstyle(hair.style)?.least,cool,seams,crown:crownView(man.sockets.Head,view.camera(),v.zoom)})
  if(eyeDesign()&&!state.subject){
   // The sprite gets eyes of its own, drawn where the 3D ones are. The model is drawn with the solid ones.
   const {rows}=made,full=i=>i>=0&&i<4096&&rows[i]>=0,free=i=>rows[i]===what.HEAD&&full(i-1)&&full(i+1)&&full(i-64)&&full(i+64)
@@ -85,6 +87,20 @@ for(const [i,{key,group,name,about,more}] of STEPS.entries()){
  peek.onpointerdown=e=>{if(e.button)return;try{peek.setPointerCapture(e.pointerId)}catch{}hold(true)};peek.onpointerup=peek.onpointercancel=peek.onlostpointercapture=peek.onblur=peek.onkeyup=()=>hold(false);peek.onkeydown=e=>{if(e.key===' '||e.key==='Enter'){e.preventDefault();hold(true)}}
  switches[key]={section,box,peek};$('steps').append(section)
 }
+// Below Outline: where the line lies.
+const sideOf=make('span',{className:'choice',role:'group',ariaLabel:'Outline: position'},...[['Inside','On the last pixel of the figure, which keeps its size'],['Around','On the first pixel outside, which makes the figure one pixel larger on every side']].map(([text,title],n)=>{const b=make('button',{type:'button',value:n,textContent:text,title});b.onclick=()=>change('around',!!n);return b})),sideRow=make('div',{className:'row',id:'outline-side'},make('span',{textContent:'Position'}),sideOf)
+switches.outline.section.lastChild.firstChild.after(sideRow)
+// In Hair lines: where the lines between locks come from. The previous way stays as the way back.
+const seamsOf=make('span',{className:'choice',role:'group',ariaLabel:'Hair lines: method'},...[['3D hair','Takes the lines from the 3D hair itself, and moves the head in whole pixels, so the lines stay the same while the character moves'],['Previous','Looks for the lines in the pixels of every picture, as before. They can change when the character moves']].map(([text,title],n)=>{const b=make('button',{type:'button',value:n,textContent:text,title});b.onclick=()=>change('seams',!n);return b})),seamsRow=make('div',{className:'row',id:'hair-method'},make('span',{textContent:'Method'}),seamsOf),seamsNote=make('p',{id:'hair-method-note',hidden:true,textContent:'No lines could be found in this 3D hair, so the previous method is used.'})
+switches.hairLines.section.lastChild.firstChild.after(seamsRow,seamsNote)
+// Below Lines between parts, folded: every place where two parts meet, with a switch and a strength. Auto is the color that Darkness gives.
+const borders={},borderList=make('div',{id:'borders',hidden:true}),borderOpen=make('button',{type:'button',className:'open',textContent:'›',ariaExpanded:'false'}),borderHead=make('div',{className:'row',title:'Switch the line off or change its strength for each place where two parts meet'},borderOpen,make('span',{textContent:'Where parts meet'}),make('output'))
+borderOpen.setAttribute('aria-label','Lines for each place where parts meet');borderOpen.onclick=()=>{borderList.hidden=!borderList.hidden;borderOpen.ariaExpanded=String(!borderList.hidden)}
+for(const [key,name,about] of BORDERS){
+ const box=make('input',{type:'checkbox',autocomplete:'off'}),pick=make('span',{className:'choice',role:'group',ariaLabel:name+': strength'},...[['Auto','The color that Darkness gives'],['1','Light'],['2','Medium'],['3','Dark']].map(([text,title],level)=>{const b=make('button',{type:'button',value:level,textContent:text,title,ariaLabel:level?title:text});b.onclick=()=>change(levelOf(key),level);return b}))
+ const row=make('div',{className:'row'},make('label',{title:about},box,make('span',{textContent:name})),pick);row.dataset.border=key;box.onchange=()=>change(key,box.checked);borders[key]={row,box,pick};borderList.append(row)
+}
+switches.partLines.section.lastChild.append(borderHead,borderList)
 $('all-on').onclick=()=>{Object.assign(values,allSteps(true));refresh()};$('all-off').onclick=()=>{Object.assign(values,allSteps(false));refresh()}
 for(const title of ['Shades','Sun','View']){const section=make('section',{},make('h2',{textContent:title}),...BASE[title].map(f=>setting(f,title)));$('base').append(section);if(title==='Shades')section.append(make('div',{id:'legend',ariaLabel:'Shades and their share of the picture'}))}
 // The body: one row for the size of each part, the other measures behind a button.
@@ -102,6 +118,15 @@ function sync(){
  for(const key in switches){const {section,box,peek}=switches[key];section.classList.toggle('on',box.checked=values[key]);section.lastChild.hidden=peek.hidden=!values[key]}
  $('count').textContent=`${on} of ${STEPS.length} on`;$('all-off').disabled=!on;$('all-on').disabled=on===STEPS.length
  for(const key in rows)if(syncRow(rows[key],values[key]))changed.push(key+' '+values[key])
+ for(const b of sideOf.children)b.setAttribute('aria-pressed',!!+b.value===values.around);sideRow.classList.toggle('set',values.around);if(values.around)changed.push('around')
+ for(const b of seamsOf.children)b.setAttribute('aria-pressed',!+b.value===values.seams);seamsRow.classList.toggle('set',!values.seams);if(!values.seams)changed.push('previous hair lines');seamsNote.hidden=!(values.seams&&values.hairLines&&hair.style&&plain&&!made.seams)
+ const worn=bordersWorn(),levels=levelsIn(shadePlaces(values.shades).indexOf(.5));let off=0,own=0
+ for(const key in borders){
+  const {row,box,pick}=borders[key],on=values[key],level=values[levelOf(key)],here=worn.includes(key);row.hidden=!here;box.checked=on;row.classList.toggle('set',!on||!!level);if(!on){changed.push(key+' off');if(here)off++}if(level){changed.push(levelOf(key)+' '+level);if(here)own++}
+  // Few shades per color leave fewer strengths. A higher one then counts as the darkest there is.
+  for(const b of pick.children){b.setAttribute('aria-pressed',+b.value===Math.min(level,levels));b.hidden=+b.value>levels;b.disabled=!on}
+ }
+ borderHead.hidden=!worn.length;borderHead.lastChild.textContent=[off&&off+' off',own&&own+' set'].filter(Boolean).join(', ');borderHead.classList.toggle('within',!!(off||own))
  const list=shadeNames(values.shades),tones=shadesOf(partColor(skin.on?'Head':'Torso'),values,coolOf(values.purple));$('legend').replaceChildren(...list.map((name,i)=>{const c=make('i');c.style.background=tones[i];return make('div',{},c,make('span',{textContent:name}),make('span',{textContent:Math.round(made.shares[i]*100)+'%'}))}).reverse())
  $('colors').replaceChildren(...(made.palette??[...made.used].map(c=>'rgb('+c+')')).map(c=>{const e=make('i',{title:c,className:made.palette&&!made.used.has(rgb(c).join())?'away':''});e.style.background=c;return e}));$('color-count').textContent=made.used.size+' colors in this picture'+(made.palette?`, ${made.palette.length} in all directions`:'')
  for(const key in bodyRows){const v=bodyValue(key);bodyRows[key].first=firstSizes()[key];if(syncRow(bodyRows[key],v,key==='heads'?String(+v.toFixed(2)):v.toFixed(2)))resized.push(key+' '+v)}

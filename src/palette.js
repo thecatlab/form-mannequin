@@ -44,3 +44,6 @@ export function lineShade(ink,ramp,{of},beside){
  while(k>0&&beside.some(hex=>lightOf(of.get(dark[k]))>lightOf(hex)-GAP))k--
  return of.get(dark[k])
 }
+// The same for a line of a chosen strength. k: its place in the ramp. beside: the colors of its own part around it. Where they are as dark
+// as the line, it takes one shade more.
+export const strongLine=(ramp,k,of,beside)=>k>0&&beside.some(hex=>lightOf(hex)<lightOf(of(ramp[k]))+GAP)?of(ramp[k-1]):of(ramp[k])

@@ -1,5 +1,6 @@
 // The character: body, standing pose or animation, skin, eyes, hair and clothes. stand() puts all of it into the scene, and ramps() and
 // about say what colors and materials it has. Nothing here knows about pixels.
+import {findSeams,seamsNow} from './seams'
 import {DoubleSide,Mesh,Vector3} from 'three'
 import {mannequin} from './body'
 import {indexedNormals,viewport} from './render'
@@ -116,11 +117,27 @@ function pressHair(values){
 }
 // ---- Puts everything into the scene, turned to the view. The eyes stay off, as the sprite is made without them.
 // measure: only the body in its plain pose. What the light limits come from never changes with hair, clothes or movement.
+// The head moves in whole sprite pixels, counted from where it is when the character just stands. Between two of them every pixel of
+// hair and face would change with the smallest move.
+const spot=new Vector3(),still=new Vector3(),rests=new Map // rests: the place of the head on a body that just stands.
+function holdHead({zoom,...values},key){
+ const head=man.pivots.Head,camera=view.camera(),rest=rests.get(key);if(!rest)return
+ view.aimCamera({zoom,...values});man.root.updateMatrixWorld(true);still.copy(rest).applyAxisAngle(man.root.up,man.root.rotation.y).add(man.root.position).applyMatrix4(camera.matrixWorldInverse)
+ spot.setFromMatrixPosition(head.matrixWorld).applyMatrix4(camera.matrixWorldInverse);for(const k of ['x','y'])spot[k]=still[k]+Math.round((spot[k]-still[k])*zoom)/zoom
+ head.position.copy(head.parent.worldToLocal(spot.applyMatrix4(camera.matrixWorld)))
+}
+function keepRest(key){man.root.updateMatrixWorld(true);rests.delete(key);if(rests.size>299)rests.delete(rests.keys().next().value);rests.set(key,man.root.worldToLocal(new Vector3().setFromMatrixPosition(man.pivots.Head.matrixWorld)))}
+// The seams between the locks of the hair, where they are now. Null without hair, or if none can be found.
+export function hairSeams({zoom}){
+ const m=bodies[state.figure].hair?.[hair.style];if(!m?.visible)return null
+ const d=m.geometry.userData;if(d.seams===undefined)try{d.seams=findSeams(d.locks)}catch{d.seams=[]}
+ return d.seams.length?seamsNow(d.seams,m.geometry.attributes.position.array,m.matrixWorld.clone().premultiply(view.camera().matrixWorldInverse).elements,zoom):null
+}
 export function stand(values,measure=false){
  const turn=values.angle*Math.PI/180;man.root.visible=!state.subject;shape.pose(state.subject,{...plain,keep:'middle'},turn,1);if(state.subject)return
- bare=measure;const body={waist:{width:waist.size*waist.width,depth:waist.size*waist.depth},chest:bust.size,covered:dressed()}
+ const key=bodyKey();bare=measure;const body={waist:{width:waist.size*waist.width,depth:waist.size*waist.depth},chest:bust.size,covered:dressed()}
  wearEyes(false);wearHair();wearClothes();swayHair(body);man.pose(measure||playing()?0:state.pose,config,body);bare=false
- man.root.position.y=LOWER;man.root.rotation.y=turn;man.root.scale.y=man.tall;man.settle();pressHair(values)
+ man.root.position.y=LOWER;man.root.rotation.y=turn;man.root.scale.y=man.tall;if(measure)keepRest(key);else if(values.hairLines&&values.seams&&hair.style)holdHead(values,key);man.settle();pressHair(values)
 }
 export const bodyKey=()=>state.subject||JSON.stringify([state.figure,waist,bust,dressed(),man.heads,config])
 // ---- Colors. The shades of every material from dark to light, one list per row. color: how shades are made, for munsellShades.
@@ -140,11 +157,17 @@ export const eyeInks=(v,cool)=>({b:rgb(browColor(v,cool)),s:rgb(shadesOf(partCol
 const isBraid=row=>row===HAIR+BRAID,isShape=row=>row===HAIR+KNOT||isBraid(row),isHair=row=>row>=HAIR&&row<=DEEP||isShape(row)
 const LIMBS=[...names,'',...Array(HAIR_ROWS).fill('Hair'),...SLOTS.flatMap(()=>['Torso','R hand','L hand','R foot','L foot']),...Array(EYE_COLORS).fill('Head')].map(name=>/arm|hand/.test(name)?name[0]+' arm':/thigh|shin|foot/.test(name)?name[0]+' leg':name==='Head'||name==='Hair'?name:name?'body':'object'),limb=row=>LIMBS[row]??'object'
 const title=s=>s[0].toUpperCase()+s.slice(1),nameOf=row=>row===DEEP?'Hair below':row===RIBBON?'Ribbon':isHair(row)?'Hair':row>=CLOTH?title(SLOTS[(row-CLOTH)/5|0]):!skin.on||state.subject?'Part':partColor(names[row])===UNDERWEAR[names[row]]?'Underwear':'Skin'
-export const about=()=>({HAIR,HEAD,DEEP,RIBBON,CLOTH,KNOT:HAIR+KNOT,isHair,isShape,isBraid,limb,name:nameOf,isCloth:row=>row>=CLOTH&&row<EYE_ROWS-10,hair:!!hair.style&&!state.subject,
+export const about=()=>({HAIR,HEAD,DEEP,RIBBON,CLOTH,KNOT:HAIR+KNOT,isHair,isShape,isBraid,limb,name:nameOf,torso:row=>names[row]==='Torso',isCloth:row=>row>=CLOTH&&row<EYE_ROWS-10,hair:!!hair.style&&!state.subject,
  // Locks of hair count as one color, and so do the bare parts of one limb. Every piece of cloth is its own.
  groups:row=>isHair(row)&&!isShape(row)?'hair':row<names.length?limb(row):row,
  worn:state.subject?[names.length]:[...names.keys(),...hair.style?[HAIR,DEEP,RIBBON]:[],...SLOTS.flatMap((slot,k)=>clothes[WORN[slot]]?[CLOTH+k*5]:[])],
  inkRow:({name,row})=>name==='Sole'?CLOTH+SLOTS.indexOf('shoe')*5:row}) // Soles are light, but the line on the ground is dark.
+// The borders this character can have, see borders.js. A plain top and shorts count as shirt and pants.
+export function bordersWorn(){
+ if(state.subject)return []
+ const style=hairstyle(hair.style),plain=skin.on,shirt=!!clothes.top||nameOf(names.indexOf('Torso'))==='Underwear',pants=!!clothes.bottom||plain
+ return [...style?['hairFace',...style.tied||style.id==='crown'?['tiedHair']:[],'hairBody']:[],'headNeck',...shirt?['shirtNeck','shirtArms']:[],...shirt||pants?['waist']:[],...pants?['pantsLegs']:[],...clothes.shoes&&clothes.bottom!=='pants'?['shoes']:[],'arms','legs']
+}
 // ---- Saving and loading. Anything unknown falls back to the start.
 const HEX=/^#[0-9a-f]{6}$/i
 export const readLook=()=>({brows:eyes.brows,hair:{...hair},clothes:{...clothes,colors:{...clothes.colors}}})
