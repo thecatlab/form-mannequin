@@ -1,25 +1,83 @@
-<!doctype html><html lang=en><meta charset=utf-8><meta name=viewport content="width=device-width,initial-scale=1"><title>Form / Mannequin studio</title>
+<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>Character Studio</title>
 <style>
-*{box-sizing:border-box}body{background:#101215;color:#edf0f3;font:14px -apple-system,BlinkMacSystemFont,Arial,sans-serif;margin:auto;max-width:1530px;padding:0 3% 30px}header,section,.line,nav{display:flex;align-items:center;justify-content:space-between;gap:8px}header{height:76px}b{font-size:19px;letter-spacing:-.6px}em{color:#c2ef85;font-style:normal}small,h3,output,code{font:11px ui-monospace,monospace;letter-spacing:.06em;color:#a5adb7}h3{margin:0 0 15px;text-transform:uppercase;letter-spacing:.12em}main{display:grid;grid-template-columns:minmax(0,1fr) 312px;gap:18px}article,aside{background:#1a1d22;border:1px solid #30343b;border-radius:15px;overflow:hidden}aside{padding:20px}button,select{font:inherit;color:inherit;background:#282c32;border:1px solid #393f46;cursor:pointer;border-radius:7px;padding:9px 12px}button:hover,select:hover{border-color:#9ba8b5}.on{background:#c2ef85;color:#192211;border-color:transparent}nav button{flex:1;padding:8px 2px;font-size:12px}section{padding:15px 18px}.stage{display:grid;grid-template-columns:1fr 25%;align-items:center;background:#232830;border-block:1px solid #343941}.grid{background-image:linear-gradient(#ffffff06 1px,transparent 1px),linear-gradient(90deg,#ffffff06 1px,transparent 1px);background-size:6.25% 6.25%}canvas{display:block;width:100%;image-rendering:pixelated}#model{image-rendering:auto;max-width:min(62vh,650px);margin:auto;cursor:ew-resize;touch-action:none}.mini{padding:0 16px 0 0}.mini canvas{background:#161a20;border-radius:8px;margin:6px 0 13px}.mini small{font-size:10px}hr{border:0;border-top:1px solid #34383f;margin:20px 0}input{accent-color:#bdea88;vertical-align:middle;margin:0}input[type=range]{width:100%;height:14px;margin-top:7px}label{display:block;font-size:13px;margin:12px 0}output{float:right;color:#c2ef85}select{width:100%}#pose{display:flex;gap:6px;padding:0 18px 18px}#pose button{flex:1;min-width:0;padding:3px;font:11px monospace}#pose canvas{max-width:70px;margin:auto}#pose button:first-child{flex:1.15}#ramp{display:flex;margin:14px 0 7px;border-radius:7px;overflow:hidden}#ramp span{flex:1;height:37px}#hex{display:flex;justify-content:space-between;font:10px monospace;color:#b3bac5}input[type=color]{width:32px;height:24px;border:0;padding:0;background:none}#directions{flex:1;max-width:425px}#directions button{font-size:11px}#view{width:auto;font-size:12px}.under{margin-top:14px;padding:17px 20px}#tabs{margin-bottom:18px}#vis{display:grid;grid-template-columns:1fr 1fr}#vis label{margin:5px 0}#vis input{margin-right:6px}#status{font-size:12px;color:#c2ef85}#hint{color:#a9b1bb;font-size:12px;line-height:1.5}#warn{color:#f6c794;font-size:12px}
-@media(max-width:900px){main{grid-template-columns:1fr}#model{max-width:62vh}.mini{max-width:190px}section{flex-wrap:wrap}#directions{min-width:240px}header small{display:none}#pose{gap:3px;padding:0 6px 10px}}
+*{box-sizing:border-box}[hidden]{display:none!important}html,body{height:100%;margin:0}
+body{display:grid;grid-template-columns:272px minmax(0,1fr) 316px;background:#8a929c;color:#edf0f3;font:13px -apple-system,BlinkMacSystemFont,Arial,sans-serif}
+#views{display:grid;grid-template:minmax(0,1fr) auto/minmax(0,1fr) minmax(0,1fr);min-width:0;height:100vh;overflow:hidden}
+#views.tall{grid-template:minmax(0,1fr) minmax(0,1fr) auto/minmax(0,1fr)}.pane{position:relative;overflow:hidden;min-width:0}.pane+.pane{border-left:2px solid #343941}.tall .pane+.pane{border-left:0;border-top:2px solid #343941}
+#zoom{grid-column:1/-1;display:flex;flex-wrap:wrap;align-items:center;justify-content:center;gap:6px;padding:10px 14px;background:#1a1d22;border-top:1px solid #343941}#zoom button{min-width:32px;padding:7px 10px}#zoom button:first-child{padding:7px 14px}#zoom #play{display:grid;place-items:center;align-self:stretch;margin-right:12px}#play svg{width:16px;height:16px;fill:currentColor}#zoom output{width:52px;text-align:center;font:12px ui-monospace,monospace}#zoom label{white-space:nowrap;display:flex;align-items:center;gap:7px;margin-left:12px}
+.movable canvas{cursor:grab!important}.moving canvas{cursor:grabbing!important}.sharp canvas{image-rendering:pixelated}
+canvas{display:block;width:100%;height:100%;touch-action:none;cursor:grab}canvas:active{cursor:grabbing}#sprite{image-rendering:pixelated}
+aside{display:flex;flex-direction:column;height:100vh;min-width:0;background:#1a1d22}#panel{border-left:1px solid #343941}#body{border-right:1px solid #343941}
+.title{display:flex;align-items:center;justify-content:space-between;padding:10px 14px;border-bottom:1px solid #343941}.title h2{margin:0}.title button{padding:6px 10px}#body-note{margin:14px;color:#a5adb7}
+.folded{grid-template-columns:64px minmax(0,1fr) 316px}.folded #body>:not(.title,#figure),.folded .title h2{display:none}.folded .title{padding:10px 6px;border:0;justify-content:center}
+h1{margin:0;padding:13px 14px 0;font-size:15px;font-weight:650;letter-spacing:-.01em}.folded h1{display:none}
+#figure{display:grid;grid-template-columns:1fr 1fr;gap:4px;padding:12px 14px;border-bottom:1px solid #343941}.folded #figure{grid-template-columns:1fr;padding:12px 6px}
+#top{padding:12px 14px;border-bottom:1px solid #343941}#subject{display:grid;grid-template-columns:1.35fr 1fr 1fr 1.15fr;gap:4px}
+#idles h2{margin-top:14px}#stands,#tiles{display:grid;grid-template-columns:repeat(3,1fr);gap:6px}#playing{margin-top:6px}#pause{width:64px;height:28px;padding:0}
+.tile{display:flex;flex-direction:column;align-items:center;justify-content:space-between;aspect-ratio:1;min-width:0;padding:2px 0 4px;overflow:hidden;background:#7cab57;border-color:#7cab57;color:#142008;font-size:11px;font-weight:600;line-height:14px;white-space:nowrap}.tile:hover{background:#7cab57;border-color:#c2ef85}.tile[aria-pressed=true]{background:#7cab57;border-color:#7cab57;color:#142008;box-shadow:0 0 0 2px #1a1d22,0 0 0 4px #c2ef85}.tile canvas{width:64px;height:64px;flex:none;image-rendering:pixelated;cursor:pointer;touch-action:auto}
+#eyes h2{margin-top:14px}#eye-tiles{display:grid;grid-template-columns:repeat(4,1fr);gap:4px}.eye{display:flex;flex-direction:column;align-items:center;height:auto;min-width:0;padding:4px 0 3px;overflow:hidden;font-size:10px;line-height:13px;white-space:nowrap}.eye canvas{width:60px;height:35px;margin-bottom:2px;border-radius:3px;background:#808893;cursor:pointer;touch-action:auto}
+#hair-tiles{display:grid;grid-auto-flow:column;grid-template-rows:repeat(2,auto);grid-auto-columns:68px;gap:4px;margin:0 -14px;padding:2px 14px 8px;overflow-x:auto;overscroll-behavior-x:contain;scrollbar-width:thin;scrollbar-color:#4a5059 transparent}.hair{display:flex;overflow:hidden;flex-direction:column;align-items:center;min-width:0;padding:3px 0 4px;font-size:11px;line-height:14px;white-space:nowrap}.hair img{width:64px;height:60px;image-rendering:pixelated;border-radius:3px;background:#7cab57}
+#hair-colors{display:flex;align-items:center;gap:5px;margin-top:4px}#hair-colors .swatch{flex:1;min-width:0;height:22px;padding:0;border-color:#0006}#hair-colors .swatch[aria-pressed=true]{box-shadow:0 0 0 2px #1a1d22,0 0 0 4px #c2ef85}#hair-colors input{order:1;width:34px;height:24px;margin-left:3px}.inks{min-height:28px;margin-bottom:4px}
+#controls,#body-scroll{flex:1;min-height:0;overflow:auto;padding:0 14px 14px}.bottom{display:flex;gap:8px;padding:10px 14px;border-top:1px solid #343941}
+h2{margin:18px 0 6px;font:600 11px ui-monospace,monospace;letter-spacing:.06em;text-transform:uppercase;color:#a5adb7}
+.row{display:flex;align-items:center;gap:6px;min-height:32px}.row>span:first-child{flex:1}#walk{margin-top:8px}.set>span:first-child{color:#c2ef85}
+button{background:#2a2e34;border:1px solid #393f46;color:#edf0f3;border-radius:6px;padding:7px 4px;font:inherit;font-size:12px;cursor:pointer}button:hover{background:#353a42}
+button[aria-pressed=true]{background:#c2ef85;border-color:#c2ef85;color:#15181c}button:disabled{opacity:.45;cursor:default}
+:focus-visible{outline:2px solid #c2ef85;outline-offset:1px}
+.choice{display:inline-flex}.choice button{height:28px;padding:0 9px;border-radius:0}.choice button:first-child{border-radius:6px 0 0 6px}.choice button:last-child{border-radius:0 6px 6px 0}
+.stepper{display:inline-flex}.stepper button{width:28px;height:28px;padding:0;font-size:16px;line-height:1;touch-action:none;user-select:none;-webkit-user-select:none}.stepper button:first-child{border-radius:6px 0 0 6px}.stepper button:last-child{border-radius:0 6px 6px 0}
+.stepper input{width:58px;height:28px;border:1px solid #393f46;border-width:1px 0;border-radius:0;background:#101215;color:#edf0f3;text-align:center;font:12px ui-monospace,monospace}
+#tone-slider{-webkit-appearance:none;appearance:none;display:block;width:100%;height:20px;margin:6px 0 4px;border:1px solid #393f46;border-radius:6px;cursor:pointer}#tone-slider::-webkit-slider-thumb{-webkit-appearance:none;width:10px;height:26px;border:2px solid #fff;border-radius:4px;background:#15181c}#tone-slider::-moz-range-thumb{width:8px;height:22px;border:2px solid #fff;border-radius:4px;background:#15181c}.ends-of{display:flex;justify-content:space-between;color:#a5adb7;font-size:11px}
+.presets select,.presets input{width:100%;min-width:0;height:30px;padding:0 8px;border:1px solid #393f46;border-radius:6px;background:#101215;color:#edf0f3;font:inherit}.presets select:disabled{color:#a5adb7}.preset-line{display:grid;grid-template-columns:minmax(0,1fr) 72px;gap:6px;margin-top:6px}.preset-line+.preset-line{grid-template-columns:1fr 1fr}.presets button{height:30px;padding:0 8px}.presets p{margin:6px 0 0;color:#a5adb7;font-size:12px;overflow-wrap:anywhere}.presets p:empty{display:none}
+input[type=checkbox]{width:18px;height:18px;margin:0;accent-color:#c2ef85}input[type=color]{width:44px;height:28px;padding:2px;border:1px solid #393f46;border-radius:6px;background:#101215}
+.stage{position:absolute}.overlay{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;overflow:visible}
+.overlay *{vector-effect:non-scaling-stroke;fill:none}.overlay .grid{stroke:#0000002e;stroke-width:1}.overlay .at{stroke:#fff;stroke-width:1.5}.overlay .halo{stroke:#000;stroke-width:4}.overlay .line{stroke:#ffe14d;stroke-width:2}.overlay .picked .line{stroke:#fff}
+.overlay .dot{fill:#ffe14d;stroke:#000;stroke-width:1}.overlay text{fill:#ffe14d;stroke:#000;paint-order:stroke;vector-effect:none;font-weight:700;font-family:ui-monospace,monospace}.overlay .picked text,.overlay .picked .dot{fill:#fff}
+.tools{display:grid;grid-template-columns:.8fr 1fr 1.25fr 1fr;gap:4px}.read{min-height:32px;margin:8px 0 4px;color:#a5adb7;font-size:12px;line-height:16px}.ends{display:flex;gap:6px}.ends button{padding:6px 9px}
+.mark{display:grid;grid-template-columns:28px minmax(0,1fr) 28px;gap:2px 6px;padding:4px 0}.mark button{height:30px;padding:0}.mark input{min-width:0;height:30px;padding:0 8px;border:1px solid #393f46;border-radius:6px;background:#101215;color:#edf0f3;font:inherit}
+.mark small{grid-column:2/4;color:#a5adb7;font-size:11px}.mark.picked>button:first-child{background:#c2ef85;border-color:#c2ef85;color:#15181c}.mark.away>button:first-child{opacity:.6}
+#legend{display:grid;gap:3px;margin:4px 0 8px;color:#a5adb7;font-size:12px}#legend div{display:grid;grid-template-columns:18px 1fr auto;gap:8px;align-items:center}#legend i{height:14px;border-radius:3px}
+.undo{width:26px;height:26px;padding:0;border-color:transparent;background:none;font-size:15px}.undo:disabled{visibility:hidden}
+#changes,#body-changes{flex:1;min-width:0;background:#101215;border:1px solid #393f46;border-radius:6px;color:#a5adb7;padding:0 8px;font:11px ui-monospace,monospace}#reset,#body-reset{padding:7px 10px}
+@media(max-width:760px),(max-height:700px){#panel{overflow:auto}#panel #controls{flex:none;overflow:visible}#panel .bottom{position:sticky;bottom:0;background:#1a1d22}}
+@media(max-width:760px){body,.folded{grid-template-columns:none;grid-template-rows:42vh 34vh 24vh}#views{height:42vh;order:0}#panel{height:34vh;border-left:0;border-top:1px solid #343941;order:1}#body{height:24vh;border-right:0;border-top:1px solid #343941;order:2}}
+#tabs{display:grid;grid-template-columns:repeat(3,1fr);border-bottom:1px solid #343941}#tabs button{padding:12px 0;border:0;border-radius:0;border-bottom:2px solid transparent;background:none;color:#a5adb7;font-size:13px}#tabs button:hover{color:#edf0f3}#tabs [aria-selected=true]{border-color:#c2ef85;color:#edf0f3}
+#controls{padding-top:14px}#controls section{margin-top:18px}#character section:first-child{margin-top:0}#controls h2:first-child{margin-top:0}#steps .step{margin-top:0}aside{color-scheme:dark}#steps-head{display:flex;align-items:center;gap:6px}#steps-head h2{margin:0}#count{flex:1;color:#a5adb7;font-size:12px}#steps-head button{padding:5px 9px}
+h3{margin:14px 0 2px;font-size:12px;font-weight:400;color:#a5adb7}.step>.row{min-height:34px}.step label{flex:1;display:flex;align-items:center;gap:9px;min-height:34px;cursor:pointer}.step.on label span{font-weight:600}.peek{padding:4px 8px;font-size:11px;touch-action:none;user-select:none;-webkit-user-select:none}
+.more{padding:0 0 8px 27px}.more p{margin:0 0 4px;color:#a5adb7;font-size:12px;line-height:16px}.part .more{padding:0 0 6px 26px}#body .stepper input{width:48px}#body .row>span{white-space:nowrap}.open{width:20px;height:24px;padding:0;border:0;background:none;color:#a5adb7;font-size:16px;line-height:1}.open[aria-expanded=true]{transform:rotate(90deg)}.part .row>span:nth-child(2){flex:1}.part .row.within>span:nth-child(2){color:#c2ef85}
+#used{margin-top:16px}#colors{display:flex;height:20px;border-radius:4px;overflow:hidden}#colors i{flex:1}#colors i.away{opacity:.35}#color-count{margin:6px 0 0;color:#a5adb7;font-size:12px}#character-note{color:#a5adb7}
 </style>
-<header><b><em>◩</em> &nbsp;Form &nbsp; <small>MANNEQUIN STUDIO &nbsp; / &nbsp; 01</small></b><button id="reset">Reset studio</button></header>
-<main><div><article>
-<section><nav id="directions"></nav><select id="view"><option value="21">Sprite match</option><option value="26.565">2∶1 isometric</option><option value="45">Top-down 45°</option><option value="90">Overhead 90°</option></select></section>
-<div class="stage"><div class="grid"><canvas width="768" height="768" id="model"></canvas></div><div class="mini"><small>64 × 64</small><canvas id="pixel" width="64" height="64"></canvas><small id="refLabel">SOURCE / SE</small><canvas id="ref" width="64" height="64"></canvas></div></div>
-<section><button id="playback" type="button" disabled>Play walk</button><span id="status"></span></section><div id="pose"></div></article>
-<div class="line under"><small>DRAG TO TURN</small><small id="dims"></small></div></div>
-<aside><nav id="tabs"><button class="on">Light</button><button>Shape</button><button>Parts</button></nav>
-<div id="light"><h3>Sun direction</h3><div id="sun"></div>
-<label><input type="checkbox" id="cast" checked> &nbsp;Cast shadows</label><label><input type="checkbox" id="ao" checked> &nbsp;Ambient occlusion</label>
-<hr><h3>Five shades</h3><div class="line">Shade Studio <input type="checkbox" id="tint" checked></div>
-<div id="ramp"></div><div id="hex"></div><p id="warn"></p>
-<div class="line">Midtone <input type="color" value="#909090" id="mid"></div><div id="gap"></div></div>
-<div hidden id="shape"><h3>Part colors</h3><div class="line">
-<button id="default-palette">Default colors</button><button id="global-palette">One color for all</button>
-</div><hr><h3>Overall proportions</h3><div id="body-sliders"></div><button id="reset-body">Reset overall proportions</button><hr><h3>Individual part</h3><select id="part"></select><label class="line">Part midtone <input type="color" id="part-color" value="#909090"></label>
-<button id="inherit-color">Use global color</button>
-<div id="sliders"></div><button id="restore">Reset part</button></div>
-<div hidden id="parts"><h3>Visible parts</h3><div id="vis"></div><br><button id="all">Show all</button></div>
-<hr><h3>Camera</h3><div id="camera"></div><div id="hint">The source stays southeast as you turn. Compare the body inside the hair and clothing silhouette.</div>
-</aside></main><img hidden id="sheet" src="data:image/png;base64,REFPNG"><script>SCRIPT_HERE</script></html>
+<aside id="body" aria-label="Body part sizes">
+<h1>Character Studio</h1>
+<div id="figure" role="group" aria-label="Mannequin"><button type="button" value="male">Male</button><button type="button" value="female">Female</button></div>
+<div class="title"><h2>Body parts</h2><button type="button" id="body-toggle" aria-expanded="true">Hide</button></div>
+<p id="body-note" hidden>Pick Mannequin to change its body parts.</p>
+<div id="body-scroll"><div id="body-controls"></div><div id="body-presets"></div></div>
+<div class="bottom"><button type="button" id="body-reset">Reset body</button><input id="body-changes" readonly aria-label="Changed sizes"></div>
+</aside>
+<div id="views">
+<div class="pane"><div class="stage"><canvas id="model" width="768" height="768" aria-label="3D model. Drag to turn, or to mark pixels."></canvas><svg id="model-overlay" class="overlay" viewBox="0 0 64 64" aria-hidden="true"></svg></div></div>
+<div class="pane"><div class="stage"><canvas id="sprite" width="64" height="64" aria-label="64 by 64 sprite. Drag to turn, or to mark pixels."></canvas><svg id="overlay" class="overlay" viewBox="0 0 64 64" aria-hidden="true"></svg></div></div>
+<div id="zoom" role="group" aria-label="View"><button type="button" id="play" aria-label="Play"><svg viewBox="0 0 16 16" aria-hidden="true"><path/></svg></button><label><input type="checkbox" id="grid" autocomplete="off" checked>Pixel grid</label></div>
+</div>
+<aside id="panel" aria-label="Character and picture">
+<div id="tabs" role="tablist"><button type="button" role="tab" value="character">Character</button><button type="button" role="tab" value="picture">Picture</button><button type="button" role="tab" value="marks">Marks</button></div>
+<div id="controls">
+<div id="character-tab" role="tabpanel"><p id="character-note" hidden>Pick Mannequin in Picture to change the character.</p><div id="character">
+<section id="idles"><h2>Standing poses</h2><div id="stands"></div><h2>Idle animations</h2><div id="tiles"></div><div id="playing" class="row"><span>Frame</span><button type="button" id="pause">Pause</button></div><label class="row"><span>Standing</span><input type="checkbox" id="standing" autocomplete="off"></label><div id="walk" class="row"><span>Walk frame</span></div></section>
+<section id="hair"><h2>Hair</h2><div id="hair-tiles" role="group" aria-label="Hairstyle" tabindex="-1"></div><div id="hair-colors" role="group" aria-label="Hair color"><input type="color" id="hair-color" title="Any color" aria-label="Hair color: any" autocomplete="off"></div><div id="swing-row" class="row"><span>Movement</span><span id="swing" class="choice" role="group" aria-label="Hair movement"></span></div><label id="tie-row" class="row"><span>Ribbon</span><input type="color" id="tie-color" aria-label="Ribbon color" autocomplete="off"></label></section>
+<section id="clothes"><h2>Clothes</h2></section>
+<section id="skin"><h2>Skin</h2><label class="row"><span>Skin color</span><input type="checkbox" id="skinned" autocomplete="off"></label><label id="top-row" class="row"><span>Undershirt</span><input type="checkbox" id="topped" autocomplete="off"></label><div id="tone"><div id="tone-row" class="row"><span>Tone</span></div><input type="range" id="tone-slider" min="0" max="100" step="1" autocomplete="off" aria-label="Skin tone, from white to black"><div class="ends-of"><span>White</span><span>Black</span></div></div></section>
+<section id="eyes"><h2>Eyes</h2><div id="eye-tiles"></div><label id="brow-row" class="row"><span>Eyebrows</span><input type="checkbox" id="brows" autocomplete="off"></label></section>
+</div></div>
+<div id="picture-tab" role="tabpanel">
+<div id="subject" role="group" aria-label="Object"><button type="button" value="">Mannequin</button><button type="button" value="cube">Cube</button><button type="button" value="ball">Ball</button><button type="button" value="cylinder">Cylinder</button></div>
+<section id="steps" aria-label="Steps"><div id="steps-head"><h2>Steps</h2><output id="count"></output><button type="button" id="all-off">All off</button><button type="button" id="all-on">All on</button></div></section>
+<div id="used"><div id="colors"></div><p id="color-count" role="status"></p></div>
+<div id="base"></div><div id="presets"></div>
+</div>
+<div id="marks-tab" role="tabpanel"></div>
+</div>
+<div class="bottom"><button type="button" id="reset">Reset picture</button><input id="changes" readonly aria-label="Changed settings"></div>
+</aside>
+<script>SCRIPT_HERE</script></html>
