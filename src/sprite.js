@@ -100,7 +100,7 @@ export function makeSprite(raw,{v,cuts,ramps,numbers,about,least=6,cool,seams,cr
   lines=drawn.lines;for(const [i,c] of drawn.lifted)codes[i]=c
  }
  // ---- Colors. All colors that this character can have, whatever the pose or direction, become one small palette.
- const seen=new Set,palette=v.small?characterPalette(about.worn.filter(r=>r>=0).map(r=>({name:about.name(r),colors:ramps[r]})).filter(r=>{const k=r.colors.join();return !seen.has(k)&&seen.add(k)}),v.most):null
+ const seen=new Set,palette=v.small?characterPalette(about.worn.filter(r=>r>=0).map(r=>({name:about.name(r),colors:ramps[r]})).filter(r=>{const k=r.colors.join();return !seen.has(k)&&seen.add(k)}),v.most,v.alike):null
  const inPalette=h=>palette?.of.get(h)??h,hex=c=>inPalette(ramps[c>>4][c&15]),shown=new Map,used=new Set,data=new Uint8ClampedArray(N*4)
  // What a line is compared with: the pixels beside it that are no line. Lines between parts do not look at the outline, so it never changes them.
  const beside=(i,own)=>NEXT[i].filter(j=>codes[j]>=0&&!(own?lines.get(j)?.at:lines.has(j)))

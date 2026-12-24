@@ -20,7 +20,7 @@ export const STEPS=[
  {key:'hairLines',group:'Lines',name:'Hair lines',about:'Draws locks, buns, tails and braids, and a rim over the face',more:[['locks','Locks','How many lines there are between locks. Few keeps only those where one lock lies far over another',60,0,100,5,'%'],['clearTop','Clear top','How far from the top of the head the lines between locks begin',40,0,90,5,'°']]},
  {key:'partLines',group:'Lines',name:'Lines between parts',about:'Tells parts apart: arm over body, hair over shirt, shirt over pants',more:[['lineStep','From a depth of','How far in front one part has to be to get a line',1.8,.4,6,.2,' px']]},
  {key:'outline',group:'Lines',name:'Outline',about:'A line along the edge of the figure, in the color of each part. It leaves the lines between parts as they are',more:[['lineDark','Darkness','For the lines between parts too',50,20,80,5,'%'],['lineColors','Colors per part','1 is a plain line. More make it lighter in light and darker in shadow',3,1,5,1,'']]},
- {key:'small',group:'Colors',name:'Small palette',about:'Joins colors that are nearly alike. Every character has its own number, usually 16 to 24',more:[['most','Never more than','',32,16,32,1,'']]},
+ {key:'small',group:'Colors',name:'Small palette',about:'Joins colors that are nearly alike. Every character has its own number, usually 16 to 24',more:[['alike','Similarity','How much alike two colors must be to become one. Less keeps more colors, more joins more',50,0,100,5,'%'],['most','Never more than','',32,16,32,1,'']]},
 ]
 const NUMBERS=[...Object.values(BASE).flat(),...STEPS.flatMap(s=>s.more),...BORDERS.map(([key])=>[levelOf(key),'','',0,0,LEVELS,1])]
 export const RANGE=Object.fromEntries(NUMBERS.map(([key,,,,low,high,by])=>[key,[low,high,by]]))

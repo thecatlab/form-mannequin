@@ -19,18 +19,20 @@ const LOW=16,HIGH=24,EASY=3.2,allowed=n=>n<=LOW?0:n<=HIGH?EASY:EASY*(1+(n-HIGH)*
 // How much a color matters: by what it is on, and by its place in the ramp, from the darkest shade to the lightest.
 const WEIGHT={Skin:1,Hair:1,Top:1,Bottom:1,Part:1,Underwear:.8,Shoe:.45,Trim:.3,Belt:.2,Sole:.3,Ribbon:.3},PLACE=[1,1.2,1.7,.9,.5]
 const placeWeight=p=>{const at=p*4,low=Math.min(3,Math.floor(at));return PLACE[low]+(PLACE[low+1]-PLACE[low])*(at-low)}
-// ramps: [{name, colors}], colors as hex from dark to light. Returns the colors, and of: from every shade to its color.
-export function characterPalette(ramps,most){
- const key=JSON.stringify([ramps,most]);if(CACHE.has(key))return CACHE.get(key)
+// ramps: [{name, colors}], colors as hex from dark to light.   most: the largest number of colors.   alike: how much alike two colors must
+// be to become one, 0 to 100. 50 is the measure of GAP and EASY, and at 0 only the limit of most joins any. Returns the colors, and of: from every shade to its color.
+export function characterPalette(ramps,most,alike=50){
+ const key=JSON.stringify([ramps,most,alike]);if(CACHE.has(key))return CACHE.get(key)
+ const reach=alike<=50?alike/50:1+(alike-50)/80 // How far the limits above reach.
  const all=new Map;for(const {name,colors} of ramps)colors.forEach((hex,i)=>{const main=WEIGHT[name]===1&&i*2===colors.length-1,w=(WEIGHT[name]??.3)*placeWeight(colors.length>1?i/(colors.length-1):.5),old=all.get(hex);if(old){old.w+=w;old.main||=main}else all.set(hex,{hex,w,main,lab:okLab(rgb(hex)),from:[hex]})})
  const list=[...all.values()].sort((a,b)=>a.hex<b.hex?-1:1)
  // What it costs when one color takes the place of another: how far the worst shade behind it moves, from where it was at first.
  const labs=new Map([...all].map(([hex,e])=>[hex,e.lab])),far=(goes,stays)=>Math.max(...goes.from.map(hex=>unlike(labs.get(hex),stays.lab)))
  for(;;){
   // Two that look nearly the same are of no use: the lesser one goes, to whatever is closest in hue too, which need not be the other one.
-  let twin=null;for(const a of list)for(const b of list)if(a!==b&&!a.main&&(b.main||a.w<=b.w)){const d=apart(a.lab,b.lab);if(d<GAP&&(!twin||d<twin.d))twin={d,a}}
+  let twin=null;for(const a of list)for(const b of list)if(a!==b&&!a.main&&(b.main||a.w<=b.w)){const d=apart(a.lab,b.lab);if(d<GAP*reach&&(!twin||d<twin.d))twin={d,a}}
   let best=null;for(const goes of twin?[twin.a]:list)for(const stays of list){if(goes===stays||goes.main||goes.w*(twin?.6:1)>stays.w&&!stays.main)continue;const d=far(goes,stays),cost=d*goes.w;if(!best||cost<best.cost)best={cost,goes,stays}}
-  if(!best||!twin&&list.length<=most&&best.cost>allowed(list.length))break
+  if(!best||!twin&&list.length<=most&&best.cost>allowed(list.length)*reach)break
   const {goes,stays}=best;stays.from.push(...goes.from);stays.w+=goes.w;list.splice(list.indexOf(goes),1)
  }
  const of=new Map;for(const e of list)for(const hex of e.from)of.set(hex,e.hex)

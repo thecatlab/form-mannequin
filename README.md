@@ -20,11 +20,13 @@ The Picture tab builds the sprite in eleven steps. All are off on the first star
 | 8 | Hair lines | Draws locks, buns, tails and braids | Method (3D hair or Previous), Locks (how many), Clear top |
 | 9 | Lines between parts | Arm over body, hair over shirt, shirt over pants | From a depth of, and a switch and strength for each place where parts meet |
 | 10 | Outline | A line along the edge, in the color of each part | Position (Inside or Around), Darkness, Colors per part |
-| 11 | Small palette | Joins colors that are nearly alike, usually to 16 to 24 | Never more than |
+| 11 | Small palette | Joins colors that are nearly alike, usually to 16 to 24 | Similarity, Never more than |
 
 **Where parts meet**, folded below step 9, has a row for every border of the character, such as Shirt and neck. Its switch takes away that line only. Auto is the color that Darkness gives; 1, 2 and 3 are shades of the part's own ramp, from light to dark, so they add no colors. Where the part is already as dark as its line, the line takes one shade more. With five shades per color or fewer there are fewer strengths. `borders.js` says which parts make which border.
 
 The outline lies Inside, on the last pixel of the figure, or Around it, on the first pixel outside, which leaves every pixel of the figure as it is. A pixel that a line between parts uses is never changed by the outline.
+
+**Similarity** of Small palette says how much alike two colors must be to become one. 50 % is the standard. Less keeps more colors, up to Never more than, which counts the colors of all directions together; one picture shows fewer. More joins more.
 
 Below the steps are the colors in the picture and the ten settings that always count: shades, sun and view. Every number has a button that takes it back to its start. Presets keep the whole picture and character under a name.
 

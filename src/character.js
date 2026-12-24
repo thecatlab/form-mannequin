@@ -160,7 +160,7 @@ const title=s=>s[0].toUpperCase()+s.slice(1),nameOf=row=>row===DEEP?'Hair below'
 export const about=()=>({HAIR,HEAD,DEEP,RIBBON,CLOTH,KNOT:HAIR+KNOT,isHair,isShape,isBraid,limb,name:nameOf,torso:row=>names[row]==='Torso',isCloth:row=>row>=CLOTH&&row<EYE_ROWS-10,hair:!!hair.style&&!state.subject,
  // Locks of hair count as one color, and so do the bare parts of one limb. Every piece of cloth is its own.
  groups:row=>isHair(row)&&!isShape(row)?'hair':row<names.length?limb(row):row,
- worn:state.subject?[names.length]:[...names.keys(),...hair.style?[HAIR,DEEP,RIBBON]:[],...SLOTS.flatMap((slot,k)=>clothes[WORN[slot]]?[CLOTH+k*5]:[])],
+ worn:state.subject?[names.length]:[...names.keys(),...hair.style?[HAIR,DEEP,RIBBON]:[],...SLOTS.flatMap((slot,k)=>clothes[WORN[slot]]&&!(slot==='belt'&&clothes.top)?[CLOTH+k*5]:[])], // A shirt always covers the belt.
  inkRow:({name,row})=>name==='Sole'?CLOTH+SLOTS.indexOf('shoe')*5:row}) // Soles are light, but the line on the ground is dark.
 // The borders this character can have, see borders.js. A plain top and shorts count as shirt and pants.
 export function bordersWorn(){
