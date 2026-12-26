@@ -1,0 +1,38 @@
+<!doctype html>
+<html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="icon" href="data:,"><title>Outline Lab · Character Studio</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#f6f2ea;color:#302633;font:15px system-ui,sans-serif}main{max-width:610px;margin:auto;padding:20px 14px 32px}header,.row,nav{display:flex;justify-content:space-between;align-items:center;gap:6px}
+h1{font:700 32px Georgia;margin:0}small,footer{font:12px system-ui;color:#68596a}button,select,.file{font:600 14px system-ui;border:1px solid #dcd2c6;color:inherit;background:#fffdf8;border-radius:10px;padding:10px 6px;min-height:43px;cursor:pointer;touch-action:manipulation}
+button:disabled{opacity:.5}button[aria-pressed=true]{background:#37293a;color:white;border-color:#37293a}
+nav,select{width:100%;margin-top:12px}nav button,.stretch button{flex:1}
+.stage{background:#e6dcca;border-radius:14px;margin:10px 0;overflow:hidden;position:relative}
+canvas{display:block;image-rendering:pixelated}#pair{width:100%}.tags{display:flex;text-align:center;font:600 12px system-ui;padding:10px 0 2px}.tags span{width:50%}
+#styles{display:grid;grid-template-columns:repeat(5,1fr);gap:4px;margin:10px 0 6px}#styles button{font-size:11px;padding:4px 0 8px;min-width:0}#styles canvas{width:100%;max-width:64px;margin:auto}
+#styles [aria-pressed=true]{background:#e5ebcd;color:#282533;box-shadow:inset 0 0 0 1px #37293a}
+p{font-size:13px;line-height:1.45;margin:8px 0 14px;min-height:36px}
+input[type=range]{width:100%;min-width:50px;flex:1;accent-color:#773858;min-height:36px}
+#frame,#deg{font:13px monospace;white-space:nowrap;min-width:52px;text-align:center}
+.row{margin:8px 0}.row button{min-width:42px}#colors button{flex:1;font-size:12px}
+.file{font-size:12px;display:flex;align-items:center}#photo{position:absolute;width:1px;opacity:0}.file:focus-within{outline:2px solid}
+[hidden]{display:none!important}footer{margin-top:16px;line-height:1.6}a{color:#78405a}#message{font-size:13px;color:#803047}
+</style>
+<main>
+<header><h1>Outline Lab</h1><small>64 × 64 px</small></header>
+<nav><button id="baked" aria-pressed="true">A · 8 directions</button><button id="live" aria-pressed="false">B · Live 360°</button></nav>
+<select id="model" aria-label="Character"></select>
+<div id="message" role="status">Loading poses…</div>
+<div class="stage" id="stage">
+<div class="tags"><span id="left">Studio</span><span id="right">03 Sunlight</span></div>
+<canvas id="pair" width="320" height="176"></canvas>
+</div>
+<div class="row stretch" id="motion"><button>Stand</button><button>Walk</button><button>Run</button><button id="play">Pause</button></div>
+<div class="row"><button id="prev" aria-label="Previous frame">‹</button><input type="range" id="scrub" aria-label="Frame" min="0"><output id="frame"></output><button id="next" aria-label="Next frame">›</button></div>
+<div class="row"><button id="ccw" aria-label="Turn left">↶</button><input id="angle" aria-label="Angle" type="range" min="0" max="315" step="45" value="45"><output id="deg">45°</output><button id="cw" aria-label="Turn right">↷</button><button id="spin" hidden>Spin</button></div>
+<div id="styles"></div>
+<p id="note"></p>
+<div class="row" id="colors"><button>Paper</button><button>Grass</button><button>Night</button><label class="file">+ Scene<input id="photo" type="file" accept="image/*"></label><button id="zoom">1×</button></div>
+<footer id="about"></footer>
+<footer><a href="studies.png">Comparison sheet</a> &nbsp;·&nbsp; <a href="../">Character Studio</a></footer>
+</main>
+<script type="module" src="./lab.js"></script></html>
