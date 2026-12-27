@@ -10,11 +10,14 @@ try{
  const saved=Number(localStorage.getItem(storageKey))
  if(Number.isInteger(saved)&&saved>=1&&saved<=names.length)style=saved
 }catch{}
+// A shared study can open in a specific style without changing the stored selection.
+const requested=Number(new URLSearchParams(location.search).get('style'))
+if(Number.isInteger(requested)&&requested>=1&&requested<=names.length)style=requested
 const press=(b,on)=>b.setAttribute('aria-pressed',!!on)
 async function load(){
  const k=model,image=new Image(),extra=new Image()
  $('message').textContent='Loading poses…'
- image.src=k+'.png';extra.src='daybreak-'+k+'.png'
+ image.src=k+'.png?v=7';extra.src='daybreak-'+k+'.png?v=7'
  try{await Promise.all([image.decode(),extra.decode()])}catch{$('message').textContent='Could not load poses. Reload to retry.';return}
  if(model!==k)return
  atlas=image;daybreak=extra;$('message').textContent='';update()
@@ -67,6 +70,8 @@ names.forEach((name,i)=>{
  const b=document.createElement('button'),c=document.createElement('canvas');c.width=c.height=64
  b.append(c,name);b.onclick=()=>{
   style=i+1
+  const url=new URL(location.href)
+  if(url.searchParams.has('style')){url.searchParams.delete('style');history.replaceState(null,'',url)}
   if(style===3)$('reference').value=0
   try{localStorage.setItem(storageKey,String(style))}catch{}
   update()
@@ -95,7 +100,7 @@ $('spin').onclick=()=>{spin=!spin;update()}
 $('baked').onclick=()=>{live=false;turn(Math.round(angle/45)*45)}
 $('live').onclick=async()=>{
  $('message').textContent='Preparing the 3D model…'
- try{drawLive=(await import('./turn.js?v=6')).draw;live=true;update();$('message').textContent=''}
+ try{drawLive=(await import('./turn.js?v=7')).draw;live=true;update();$('message').textContent=''}
  catch(e){live=false;update();$('message').textContent='Live mode needs WebGL 2. The eight directions are still available.';console.error(e)}
 }
 function tick(t){
