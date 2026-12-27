@@ -1,0 +1,23 @@
+<!doctype html>
+<html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Print Lab · Character Studio</title><link rel="icon" href="data:,">
+<style>
+*{box-sizing:border-box}body{margin:0;background:#f8f4eb;color:#352436;font:15px system-ui}main{max-width:620px;margin:auto;padding:20px 14px}header,.row,nav{display:flex;align-items:center;justify-content:space-between;gap:5px}h1{margin:2px 0 13px;font: bold 36px Georgia;letter-spacing:-1.5px}small{font:bold 11px monospace;letter-spacing:1px;color:#815666}button,select{border:1px solid #dcd1c5;border-radius:9px;background:#fffdf7;color:inherit;font:600 14px system-ui;min-height:40px;padding:0 11px;cursor:pointer;touch-action:manipulation}button[aria-pressed=true]{color:#fff9ec;background:#462d42;border-color:#462d42}nav button{flex:auto;padding:0 3px;font-size:clamp(12px,3.4vw,15px)}figure{margin:12px 0;background:#ece4d7;border-radius:15px;overflow:hidden}section{display:flex;justify-content:center;align-items:center;text-align:center}section div{width:50%;padding:13px 0 6px}section div+div{border-left:1px solid #d5cbbb}canvas{display:block;margin:auto;width:100%;image-rendering:pixelated}#model{max-width:300px;image-rendering:auto}#pair.native canvas{width:64px}#pair.native div{padding-bottom:12px}figcaption{background:#e3d8c8;padding:6px;display:flex;gap:6px}figcaption button,.moves button{flex:1}figcaption button{min-height:35px;font-size:13px}p{font-size:14px;line-height:1.45;min-height:42px;margin:12px 1px;color:#61495a}input[type=range]{min-width:35px;flex:1;accent-color:#92542e;height:30px}.row{margin:10px 0}output{font:14px monospace;width:38px;text-align:right}hr{border:0;border-top:1px solid #dfd5c9;margin:17px 0}label{font-size:14px;font-weight:600}select{max-width:45%;flex:1}input[type=color]{display:block;width:100%;padding:0;height:36px;border:0;background:none;cursor:pointer}.dyes label{flex:1;font-size:12px}.dyes button{align-self:end;margin-bottom:2px;min-height:32px;font-size:12px} [hidden]{display:none!important}
+</style>
+<main>
+<header><h1>Print Lab</h1><small>SUNLIGHT / 64 × 64</small></header>
+<nav aria-label="Shirt design"></nav>
+<figure>
+<section id="pair"><div><b>A · Direct</b><canvas width="64" height="64"></canvas></div><div><b>B · Simplified</b><canvas width="64" height="64"></canvas></div></section>
+<canvas id="model" width="768" height="768" hidden></canvas>
+<figcaption><button>Compare</button><button>Actual size</button><button>3D original</button></figcaption>
+</figure>
+<div class="row"><button id="left" aria-label="Previous direction">−45°</button><input aria-label="Rotation" type="range" id="angle" min="0" max="359" value="0"><output></output><button id="right" aria-label="Next direction">+45°</button><button id="spin">Spin</button></div>
+<div class="row moves"><button>Stand</button><button>Walk</button><button>Run</button><button id="pause">Pause</button></div>
+<p></p>
+<hr>
+<div class="row"><label for="body">Body</label><select id="body"><option>Courier</option><option>Heavy</option><option>Stilt</option><option>Barrel</option></select><label for="cut">Hair</label><select id="cut"><option value="briar">Briar</option><option value="relay">Relay</option><option value="bun">Bun</option><option value="">None</option></select></div>
+<div class="row dyes"><label>Fabric<input type="color"></label><label>Contrast<input type="color"></label><label>Accent<input type="color"></label><button id="restore">Reset dyes</button></div>
+<div class="row" id="scale"><label for="size">Print size</label><input type="range" id="size" min="65" max="120" value="100" step="5"><output></output></div>
+</main>
+<script type="module" src="./main.js?v=2"></script></html>
